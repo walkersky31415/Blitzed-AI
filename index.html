@@ -52,7 +52,7 @@ const API = 'http://127.0.0.1:1234/v1';
 const $ = id => document.getElementById(id);
 const state = { chats: [], activeId: null, models: [], busy: false, attached: '' };
 const KEY = 'blitzed_ai_chats_v1';
-const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b','google/gemma-4-26b-a4b-qat'];
+const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
 function loadChats(){try{state.chats=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
 function saveChats(){try{localStorage.setItem(KEY,JSON.stringify(state.chats))}catch{showError('Browser storage is full. Consider deleting some older chats.');}}
 function active(){return state.chats.find(c=>c.id===state.activeId)}
