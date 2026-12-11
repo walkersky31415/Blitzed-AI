@@ -293,7 +293,7 @@ async function send(){
  finally{setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
-$('accountButton').onclick=openAuth;$('authClose').onclick=closeAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
+$('accountButton').onclick=openAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
 $('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay')&&!state.user)$('authEmail').focus()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
 cloud.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>{handleAuthChange(session)},0)});
