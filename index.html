@@ -13,6 +13,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 .brand{display:flex;align-items:center;gap:11px;padding:5px 7px 20px}.logo{width:35px;height:35px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#4cddc7);display:grid;place-items:center;color:#080a12;font-weight:900;font-size:18px}.brand strong{font-size:17px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
 .new-chat{width:100%;border:1px solid #38334f;background:#1a1830;border-radius:11px;padding:11px 13px;text-align:left;margin-bottom:18px}.new-chat:hover{border-color:var(--accent)}
 .section-label{color:#737d93;font-size:11px;font-weight:700;letter-spacing:1.3px;padding:8px}.history{overflow:auto;flex:1}.history-item{width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:9px 10px;color:#b9c0d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}.history-item:hover,.history-item.active{background:var(--panel2);color:white}
+.history-row{display:flex;align-items:center;gap:3px;margin:2px 0;border-radius:8px}.history-row:hover,.history-row.active{background:var(--panel2)}.history-row .history-item{flex:1;min-width:0;margin:0}.history-actions{display:flex;gap:2px;opacity:0;transition:opacity .15s}.history-row:hover .history-actions,.history-row.active .history-actions{opacity:1}.history-action{width:25px;height:27px;border:0;border-radius:6px;background:transparent;color:#929bb0;font-size:15px}.history-action:hover{background:#30364a;color:#fff}.history-action.delete:hover{color:#ff8995}
 .side-footer{border-top:1px solid var(--line);padding:13px 7px 2px;color:var(--muted);font-size:12px}.connection{display:flex;align-items:center;gap:8px;margin-bottom:7px}.dot{width:8px;height:8px;border-radius:50%;background:#e4a64b}.dot.ok{background:#35c99a}.dot.bad{background:#ef6878}
 .main{min-width:0;display:flex;flex-direction:column;height:100vh}.topbar{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:15px}.top-title{font-weight:650}.top-title span{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
 .model-wrap{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.model-wrap select{max-width:min(42vw,330px);background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:9px;outline:none}
@@ -51,7 +52,7 @@ const API = 'http://127.0.0.1:1234/v1';
 const $ = id => document.getElementById(id);
 const state = { chats: [], activeId: null, models: [], busy: false, attached: '' };
 const KEY = 'blitzed_ai_chats_v1';
-const preferred = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b'];
+const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b','google/gemma-4-26b-a4b-qat'];
 function loadChats(){try{state.chats=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
 function saveChats(){try{localStorage.setItem(KEY,JSON.stringify(state.chats))}catch{showError('Browser storage is full. Consider deleting some older chats.');}}
 function active(){return state.chats.find(c=>c.id===state.activeId)}
@@ -61,11 +62,11 @@ function clearError(){$('error').style.display='none'}
 async function discover(){
   try{
     const r=await fetch(API+'/models');if(!r.ok)throw new Error('HTTP '+r.status);
-    const data=await r.json();state.models=(data.data||[]).map(x=>x.id).filter(x=>!x.toLowerCase().includes('embedding'));
-    if(!state.models.length)throw new Error('No chat models were returned.');
+    const data=await r.json();state.models=(data.data||[]).map(x=>x.id).filter(id=>allowedModels.includes(id));
+    if(!state.models.length)throw new Error('None of your five selected models are currently loaded in LM Studio. Load one of them, then refresh.');
     const select=$('modelSelect'), old=select.value;select.innerHTML='';
     state.models.forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;select.appendChild(o)});
-    select.value=state.models.includes(old)?old:(preferred.find(x=>state.models.includes(x))||state.models[0]);
+    select.value=state.models.includes(old)?old:state.models[0];
     status(true,'LM Studio connected');clearError();
   }catch(e){
     status(false,'LM Studio offline');
@@ -75,7 +76,17 @@ async function discover(){
 }
 function renderHistory(){
  const host=$('history');host.innerHTML='';
- state.chats.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.activeId?' active':'');b.textContent=c.title||'New chat';b.title=c.title||'New chat';b.onclick=()=>{state.activeId=c.id;renderHistory();renderMessages()};host.appendChild(b)});
+ state.chats.forEach(c=>{
+   const item=document.createElement('div');item.className='history-row'+(c.id===state.activeId?' active':'');
+   const b=document.createElement('button');b.className='history-item'+(c.id===state.activeId?' active':'');b.textContent=c.title||'New chat';b.title=c.title||'New chat';
+   b.onclick=()=>{state.activeId=c.id;renderHistory();renderMessages()};
+   const actions=document.createElement('div');actions.className='history-actions';
+   const rename=document.createElement('button');rename.className='history-action';rename.type='button';rename.textContent='✎';rename.title='Rename chat';
+   rename.onclick=()=>{const next=window.prompt('Rename this chat:',c.title||'New chat');if(next===null)return;const title=next.trim();if(!title){showError('Chat title cannot be empty.');return;}c.title=title.slice(0,80);c.updated=Date.now();saveChats();renderHistory();};
+   const del=document.createElement('button');del.className='history-action delete';del.type='button';del.textContent='×';del.title='Delete chat';
+   del.onclick=()=>{if(!window.confirm('Delete “'+(c.title||'New chat')+'”? This cannot be undone.'))return;state.chats=state.chats.filter(x=>x.id!==c.id);if(state.activeId===c.id)state.activeId=state.chats[0]?.id||null;saveChats();renderHistory();renderMessages();};
+   actions.append(rename,del);item.append(b,actions);host.appendChild(item);
+ });
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function highlightCode(code,lang){
@@ -151,7 +162,7 @@ async function send(){
  if(!active())newChat();
  const c=active();let userText=text;
  if(state.attached)userText+=(userText?'\n\n':'')+'Attached file content:\n'+state.attached;
- c.messages.push({role:'user',content:userText});if(c.messages.length===1)c.title=(text||'Attached file').slice(0,42);
+ c.messages.push({role:'user',content:userText});if(c.messages.filter(m=>m.role==='user').length===1){const first=(text||'Attached file').replace(/\\s+/g,' ').trim();c.title=(first.length>38?first.slice(0,38).trimEnd()+'…':first)||'New chat';}
  input.value='';input.style.height='auto';state.attached='';$('fileLabel').textContent='';renderMessages();renderHistory();saveChats();
  const assistant={role:'assistant',content:''};c.messages.push(assistant);renderMessages();
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
