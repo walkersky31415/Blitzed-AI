@@ -18,6 +18,10 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 .model-wrap{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.model-wrap select{max-width:min(42vw,330px);background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:9px;outline:none}
 .chat{flex:1;overflow:auto;padding:30px 22px 18px}.welcome{max-width:760px;margin:10vh auto 0;text-align:center}.orb{width:58px;height:58px;border-radius:19px;margin:0 auto 20px;background:linear-gradient(135deg,#8b6cff,#39d6c4);display:grid;place-items:center;color:#090b12;font-size:28px;font-weight:900;box-shadow:0 10px 50px #755cff33}.welcome h1{font-size:34px;line-height:1.15;margin:0 0 12px}.gradient{background:linear-gradient(90deg,#a58bff,#56dfce);color:transparent;background-clip:text}.welcome p{color:var(--muted);margin:0 auto;max-width:520px}.chips{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:27px}.chip{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:8px 12px;color:#b8c1d5;font-size:12px}
 .messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:22px}.message{display:grid;grid-template-columns:34px minmax(0,1fr);gap:13px;align-items:start}.avatar{width:32px;height:32px;border-radius:10px;background:#202438;display:grid;place-items:center;font-size:13px;font-weight:750}.message.assistant .avatar{background:linear-gradient(135deg,#8b6cff,#39d6c4);color:#080a12}.bubble{min-width:0;padding-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}.message.user .bubble{background:#171b29;border:1px solid #242a3b;border-radius:13px;padding:11px 14px}.message.assistant .bubble{color:#e4e8f2}.bubble pre{white-space:pre-wrap;background:#080a10;border:1px solid var(--line);border-radius:9px;padding:12px;overflow:auto}.bubble code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:.92em}.bubble strong{color:white}
+.bubble h1,.bubble h2,.bubble h3{line-height:1.25;margin:18px 0 9px;color:#fff}.bubble h1{font-size:1.45em}.bubble h2{font-size:1.25em}.bubble h3{font-size:1.08em}
+.bubble p{margin:8px 0}.bubble ul,.bubble ol{padding-left:24px;margin:8px 0}.bubble li{margin:4px 0}.bubble blockquote{border-left:3px solid var(--accent);margin:10px 0;padding:5px 13px;color:#b9c1d2;background:#121624;border-radius:0 8px 8px 0}
+.bubble table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;display:block;overflow-x:auto}.bubble th,.bubble td{border:1px solid var(--line);padding:8px 10px;text-align:left}.bubble th{background:#1a1e2d;color:#fff}.bubble hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.code-block{position:relative;margin:12px 0;background:#080a10;border:1px solid #293044;border-radius:10px;overflow:hidden}.code-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:#141927;border-bottom:1px solid #252b3b;color:#9da8bd;font-size:11px}.copy-code{border:1px solid #343c51;background:#1b2130;color:#d4d9e6;border-radius:6px;padding:4px 8px;font-size:11px}.copy-code:hover{border-color:var(--accent);color:#fff}.code-block pre{margin:0;padding:13px;overflow:auto;white-space:pre;line-height:1.55}.code-block code{font-size:12.5px;color:#dce3f2}.inline-code{background:#202538;border:1px solid #30384e;border-radius:5px;padding:1px 5px;color:#d9ceff}.tok-key{color:#c5a3ff}.tok-str{color:#a5e3b1}.tok-num{color:#f2c078}.tok-comment{color:#8490a5;font-style:italic}
 .composer-area{padding:10px 22px 18px}.composer{max-width:850px;margin:0 auto;border:1px solid #343b50;background:#121622;border-radius:16px;padding:11px 12px 8px;box-shadow:0 12px 40px #0004}.composer:focus-within{border-color:#7060bd}.composer textarea{width:100%;resize:none;max-height:180px;min-height:48px;background:transparent;border:0;outline:0;color:var(--text);padding:5px 7px}.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 0}.tools{display:flex;align-items:center;gap:7px}.tool-btn{border:1px solid var(--line);background:#191e2c;border-radius:9px;padding:7px 10px;color:#b8c1d5;font-size:12px}.tool-btn:hover{color:white;border-color:#696080}.send{border:0;background:linear-gradient(110deg,#9276ff,#45cdbd);color:#080a12;border-radius:10px;padding:8px 15px;font-weight:750}.send:disabled{opacity:.45;cursor:not-allowed}.hint{text-align:center;color:#737d91;font-size:11px;margin-top:9px}.error{max-width:850px;margin:0 auto 10px;color:#ffb4bd;background:#341820;border:1px solid #63303a;border-radius:10px;padding:10px 13px;font-size:13px;display:none}
 .mobile-menu{display:none}
 @media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:none}.topbar{padding:0 13px;height:58px}.top-title span{display:none}.model-wrap{gap:5px}.model-wrap select{max-width:48vw;font-size:11px}.chat{padding:20px 13px}.composer-area{padding:8px 12px 13px}.welcome{margin-top:13vh}.welcome h1{font-size:28px}.mobile-menu{display:inline-block}.messages{gap:17px}}
@@ -74,17 +78,62 @@ function renderHistory(){
  state.chats.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.activeId?' active':'');b.textContent=c.title||'New chat';b.title=c.title||'New chat';b.onclick=()=>{state.activeId=c.id;renderHistory();renderMessages()};host.appendChild(b)});
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function formatText(s){
- let out=esc(s);
- out=out.replace(new RegExp(String.fromCharCode(96)+'([^'+String.fromCharCode(96)+']+)'+String.fromCharCode(96),'g'),'<code>$1</code>');
- out=out.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
- out=out.replace(/^### (.*)$/gm,'<strong>$1</strong>').replace(/^## (.*)$/gm,'<strong>$1</strong>');
- return out;
+function highlightCode(code,lang){
+ const keywords = /\b(const|let|var|function|return|if|else|for|while|class|new|async|await|import|from|export|default|try|catch|throw|def|print|in|and|or|not|True|False|None|null|undefined|true|false|public|private|static|void|int|string|boolean|interface|type|extends|implements|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS)\b/g;
+ const token = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\/\/[^\n]*|#[^\n]*|\b\d+(?:\.\d+)?\b)/g;
+ let out='', last=0, match;
+ while((match=token.exec(code))){
+   out+=esc(code.slice(last,match.index));
+   const value=match[0], cls=/^(\/\/|#)/.test(value)?'tok-comment':/^\d/.test(value)?'tok-num':'tok-str';
+   out+='<span class="'+cls+'">'+esc(value)+'</span>';last=match.index+value.length;
+ }
+ out+=esc(code.slice(last));
+ return out.replace(keywords,'<span class="tok-key">$1</span>');
+}
+function inlineMarkdown(s){
+ const codes=[],tick=String.fromCharCode(96);
+ s=s.replace(new RegExp(tick+'([^'+tick+']+)'+tick,'g'),(_,v)=>{const k='\u0000CODE'+codes.length+'\u0000';codes.push('<code class="inline-code">'+esc(v)+'</code>');return k;});
+ s=esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/__(.+?)__/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>').replace(/~~(.+?)~~/g,'<del>$1</del>');
+ return s.replace(/\u0000CODE(\d+)\u0000/g,(_,i)=>codes[Number(i)]);
+}
+function renderMarkdown(md){
+ const lines=String(md||'').replace(/\r/g,'').split('\n'), out=[];let i=0;
+ const isTableSep=s=>/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(s);
+ const cells=s=>s.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());
+ while(i<lines.length){
+   const line=lines[i];
+   if(!line.trim()){i++;continue;}
+   const fence=line.match(/^\s*\x60{3}([\w.+-]*)\s*$/);
+   if(fence){
+     const lang=fence[1]||'code';i++;const code=[];
+     while(i<lines.length&&!/^\s*\x60{3}\s*$/.test(lines[i]))code.push(lines[i++]);
+     if(i<lines.length)i++;
+     out.push('<div class="code-block"><div class="code-head"><span>'+esc(lang)+'</span><button class="copy-code" type="button">Copy code</button></div><pre><code>'+highlightCode(code.join('\n'),lang)+'</code></pre></div>');continue;
+   }
+   const heading=line.match(/^(#{1,3})\s+(.+)$/);
+   if(heading){const n=heading[1].length;out.push('<h'+n+'>'+inlineMarkdown(heading[2])+'</h'+n+'>');i++;continue;}
+   if(/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)){out.push('<hr>');i++;continue;}
+   if(/^\s*>/.test(line)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));out.push('<blockquote>'+q.map(x=>inlineMarkdown(x)).join('<br>')+'</blockquote>');continue;}
+   if(i+1<lines.length&&line.includes('|')&&isTableSep(lines[i+1])){
+     const heads=cells(line);i+=2;let rows='';
+     while(i<lines.length&&lines[i].includes('|')&&lines[i].trim()){const row=cells(lines[i++]);rows+='<tr>'+heads.map((_,j)=>'<td>'+(row[j]?inlineMarkdown(row[j]):'')+'</td>').join('')+'</tr>';}
+     out.push('<table><thead><tr>'+heads.map(x=>'<th>'+inlineMarkdown(x)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>');continue;
+   }
+   if(/^\s*[-*+]\s+/.test(line)||/^\s*\d+[.)]\s+/.test(line)){
+     const ordered=/^\s*\d+[.)]\s+/.test(line),tag=ordered?'ol':'ul',items=[];
+     while(i<lines.length&&(/^\s*[-*+]\s+/.test(lines[i])||/^\s*\d+[.)]\s+/.test(lines[i]))){items.push(lines[i++].replace(/^\s*(?:[-*+]|\d+[.)])\s+/,''));}
+     out.push('<'+tag+'>'+items.map(x=>'<li>'+inlineMarkdown(x)+'</li>').join('')+'</'+tag+'>');continue;
+   }
+   const para=[line];i++;
+   while(i<lines.length&&lines[i].trim()&&!/^\s*\x60{3}/.test(lines[i])&&!/^(#{1,3})\s+/.test(lines[i])&&!/^\s*>/.test(lines[i])&&!/^\s*[-*+]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i]))para.push(lines[i++]);
+   out.push('<p>'+para.map(x=>inlineMarkdown(x)).join('<br>')+'</p>');
+ }
+ return out.join('');
 }
 function renderMessages(){
  const c=active(), host=$('messages');host.innerHTML='';$('welcome').style.display=c&&c.messages.length?'none':'block';
  if(!c)return;
- c.messages.forEach(m=>{const row=document.createElement('div');row.className='message '+m.role;const av=document.createElement('div');av.className='avatar';av.textContent=m.role==='user'?'Y':'B';const bubble=document.createElement('div');bubble.className='bubble';bubble.innerHTML=formatText(m.content).replace(/\n/g,'<br>');row.append(av,bubble);host.appendChild(row)});
+ c.messages.forEach(m=>{const row=document.createElement('div');row.className='message '+m.role;const av=document.createElement('div');av.className='avatar';av.textContent=m.role==='user'?'Y':'B';const bubble=document.createElement('div');bubble.className='bubble';bubble.innerHTML=m.role==='assistant'?renderMarkdown(m.content):esc(m.content).replace(/\n/g,'<br>');row.append(av,bubble);host.appendChild(row)});
  $('chat').scrollTop=$('chat').scrollHeight;
 }
 function newChat(){
@@ -112,13 +161,14 @@ async function send(){
      const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});
      const lines=buffer.split('\n');buffer=lines.pop()||'';
      for(const line of lines){const s=line.trim();if(!s.startsWith('data:'))continue;const payload=s.slice(5).trim();if(payload==='[DONE]')continue;
-       try{const data=JSON.parse(payload);const delta=data.choices?.[0]?.delta?.content;if(typeof delta==='string'){assistant.content+=delta;if(bubble)bubble.innerHTML=formatText(assistant.content).replace(/\n/g,'<br>');$('chat').scrollTop=$('chat').scrollHeight}}catch{}}
+       try{const data=JSON.parse(payload);const delta=data.choices?.[0]?.delta?.content;if(typeof delta==='string'){assistant.content+=delta;if(bubble)bubble.innerHTML=renderMarkdown(assistant.content);$('chat').scrollTop=$('chat').scrollHeight}}catch{}}
    }
    if(!assistant.content)assistant.content='The model returned an empty response.';
  }catch(e){assistant.content='';showError('Could not complete the request. '+e.message+' Check that the selected model is loaded in LM Studio and that its server is running.');c.messages.pop();}
  finally{setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
+$('messages').addEventListener('click',async e=>{const b=e.target.closest('.copy-code');if(!b)return;const code=b.closest('.code-block')?.querySelector('code')?.textContent||'';try{await navigator.clipboard.writeText(code);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy code',1400)}catch{b.textContent='Copy failed';}});
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 $('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('prompt').style.height=Math.min($('prompt').scrollHeight,180)+'px'});
 $('attach').onclick=()=>$('fileInput').click();
