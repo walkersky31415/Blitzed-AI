@@ -283,7 +283,7 @@ $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=d
 $('accountButton').onclick=openAuth;$('authClose').onclick=closeAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
 $('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay'))closeAuth()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
-cloud.auth.onAuthStateChange((_event,session)=>{handleAuthChange(session)});
+cloud.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>{handleAuthChange(session)},0)});
 cloud.auth.getSession().then(({data})=>handleAuthChange(data.session));
 $('messages').addEventListener('click',async e=>{const b=e.target.closest('.copy-code');if(!b)return;const code=b.closest('.code-block')?.querySelector('code')?.textContent||'';try{await navigator.clipboard.writeText(code);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy code',1400)}catch{b.textContent='Copy failed';}});
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
