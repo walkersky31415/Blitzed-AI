@@ -79,16 +79,20 @@ function renderHistory(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function highlightCode(code,lang){
- const keywords = /\b(const|let|var|function|return|if|else|for|while|class|new|async|await|import|from|export|default|try|catch|throw|def|print|in|and|or|not|True|False|None|null|undefined|true|false|public|private|static|void|int|string|boolean|interface|type|extends|implements|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|JOIN|ON|AS)\b/g;
- const token = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\/\/[^\n]*|#[^\n]*|\b\d+(?:\.\d+)?\b)/g;
- let out='', last=0, match;
+ const keywords=new Set('const let var function return if else for while class new async await import from export default try catch throw def print in and or not True False None null undefined true false public private static void int string boolean interface type extends implements SELECT FROM WHERE INSERT UPDATE DELETE CREATE TABLE JOIN ON AS'.split(' '));
+ const token=/\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*/g;
+ let out='',last=0,match;
  while((match=token.exec(code))){
    out+=esc(code.slice(last,match.index));
-   const value=match[0], cls=/^(\/\/|#)/.test(value)?'tok-comment':/^\d/.test(value)?'tok-num':'tok-str';
-   out+='<span class="'+cls+'">'+esc(value)+'</span>';last=match.index+value.length;
+   const value=match[0];let cls='';
+   if(value.startsWith('//')||value.startsWith('#'))cls='tok-comment';
+   else if(value.startsWith('"')||value.startsWith("'")||value.charCodeAt(0)===96)cls='tok-str';
+   else if(/^\d/.test(value))cls='tok-num';
+   else if(keywords.has(value))cls='tok-key';
+   out+=cls?'<span class="'+cls+'">'+esc(value)+'</span>':esc(value);
+   last=match.index+value.length;
  }
- out+=esc(code.slice(last));
- return out.replace(keywords,'<span class="tok-key">$1</span>');
+ return out+esc(code.slice(last));
 }
 function inlineMarkdown(s){
  const codes=[],tick=String.fromCharCode(96);
