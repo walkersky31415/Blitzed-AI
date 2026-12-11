@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:dark;--bg:#090b12;--panel:#10131d;--panel2:#151a27;--line:#252b3b;--text:#edf0f8;--muted:#929bb0;--accent:#8b6cff;--accent2:#39d6c4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;height:100vh;overflow:hidden}
-button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;display:grid;grid-template-columns:270px 1fr}
+button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;display:grid;grid-template-columns:270px 1fr}body:not(.authenticated) .app{visibility:hidden;pointer-events:none}
 .sidebar{background:#0d1018;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px;min-width:0}
 .brand{display:flex;align-items:center;gap:11px;padding:5px 7px 20px}.logo{width:35px;height:35px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#4cddc7);display:grid;place-items:center;color:#080a12;font-weight:900;font-size:18px}.brand strong{font-size:17px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
 .new-chat{width:100%;border:1px solid #38334f;background:#1a1830;border-radius:11px;padding:11px 13px;text-align:left;margin-bottom:18px}.new-chat:hover{border-color:var(--accent)}
@@ -27,7 +27,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 .mobile-menu{display:none}
 @media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:none}.topbar{padding:0 13px;height:58px}.top-title span{display:none}.model-wrap{gap:5px}.model-wrap select{max-width:48vw;font-size:11px}.chat{padding:20px 13px}.composer-area{padding:8px 12px 13px}.welcome{margin-top:13vh}.welcome h1{font-size:28px}.mobile-menu{display:inline-block}.messages{gap:17px}}
 
-.auth-overlay{position:fixed;inset:0;z-index:50;background:#05070dcc;display:none;align-items:center;justify-content:center;padding:18px}
+.auth-overlay{position:fixed;inset:0;z-index:50;background:#05070dcc;display:flex;align-items:center;justify-content:center;padding:18px}body.authenticated .auth-overlay{display:none}
 .auth-overlay.open{display:flex}.auth-card{width:min(420px,100%);background:#121622;border:1px solid #343b50;border-radius:18px;padding:23px;box-shadow:0 25px 90px #0009}
 .auth-card h2{margin:0 0 6px;font-size:22px}.auth-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
 .auth-card label{display:block;color:#aeb7ca;font-size:12px;margin:12px 0 5px}.auth-card input{width:100%;background:#090d16;border:1px solid #30384b;color:var(--text);border-radius:9px;padding:11px;outline:none}.auth-card input:focus{border-color:var(--accent)}
@@ -61,7 +61,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
     <p id="authDescription">Sign in to sync your chats across devices.</p>
     <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
     <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters">
-    <div class="auth-actions"><button class="auth-secondary" id="authClose" type="button">Close</button><button class="auth-primary" id="authSubmit" type="button">Sign in</button></div>
+    <div class="auth-actions"><button class="auth-primary" id="authSubmit" type="button">Sign in</button></div>
     <button class="auth-switch" id="authSwitch" type="button">Need an account? Sign up</button>
     <p class="auth-message" id="authMessage" aria-live="polite"></p>
   </div>
@@ -147,9 +147,20 @@ async function submitAuth(){
 async function handleAuthChange(session){
  const nextUser=session?.user||null;
  const previous=state.user?.id||null;
- state.user=nextUser;updateAccountUI();
- if(nextUser&&nextUser.id!==previous){await loadCloudChats(nextUser);closeAuth();}
- if(!nextUser){state.cloudReady=false;renderHistory();updateAccountUI();}
+ state.user=nextUser;
+ if(nextUser){
+  document.body.classList.add('authenticated');
+  updateAccountUI();
+  if(nextUser.id!==previous){await loadCloudChats(nextUser);}
+  closeAuth();
+  if(!state.models.length)discover();
+ }else{
+  document.body.classList.remove('authenticated');
+  state.cloudReady=false;
+  $('authOverlay').classList.add('open');
+  updateAccountUI();
+  renderHistory();
+ }
 }
 
 function active(){return state.chats.find(c=>c.id===state.activeId)}
@@ -249,10 +260,12 @@ function renderMessages(){
  $('chat').scrollTop=$('chat').scrollHeight;
 }
 function newChat(){
+ if(!state.user){openAuth();return;}
  const c={id:crypto.randomUUID(),title:'New chat',messages:[],updated:Date.now()};state.chats.unshift(c);state.activeId=c.id;saveChats();renderHistory();renderMessages();$('prompt').focus();
 }
 function setBusy(v){state.busy=v;$('send').disabled=v;$('send').textContent=v?'Thinking…':'Send ↑';}
 async function send(){
+ if(!state.user){openAuth();return;}
  if(state.busy)return;const input=$('prompt'),text=input.value.trim();if(!text&&!state.attached)return;
  clearError();
  if(!state.models.length){showError('No model is available. Connect LM Studio and refresh models first.');return}
@@ -281,7 +294,7 @@ async function send(){
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
 $('accountButton').onclick=openAuth;$('authClose').onclick=closeAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
-$('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay'))closeAuth()});
+$('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay')&&!state.user)$('authEmail').focus()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
 cloud.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>{handleAuthChange(session)},0)});
 cloud.auth.getSession().then(({data})=>handleAuthChange(data.session));
@@ -290,7 +303,7 @@ $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pr
 $('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('prompt').style.height=Math.min($('prompt').scrollHeight,180)+'px'});
 $('attach').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
-loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');discover();
+loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');
 })();
 </script>
 </body>
