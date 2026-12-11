@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<title>Blitzed AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--panel:#10131d;--panel2:#151a27;--line:#252b3b;--text:#edf0f8;--muted:#929bb0;--accent:#8b6cff;--accent2:#39d6c4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;height:100vh;overflow:hidden}
+button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;display:grid;grid-template-columns:270px 1fr}
+.sidebar{background:#0d1018;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px;min-width:0}
+.brand{display:flex;align-items:center;gap:11px;padding:5px 7px 20px}.logo{width:35px;height:35px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#4cddc7);display:grid;place-items:center;color:#080a12;font-weight:900;font-size:18px}.brand strong{font-size:17px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+.new-chat{width:100%;border:1px solid #38334f;background:#1a1830;border-radius:11px;padding:11px 13px;text-align:left;margin-bottom:18px}.new-chat:hover{border-color:var(--accent)}
+.section-label{color:#737d93;font-size:11px;font-weight:700;letter-spacing:1.3px;padding:8px}.history{overflow:auto;flex:1}.history-item{width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:9px 10px;color:#b9c0d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}.history-item:hover,.history-item.active{background:var(--panel2);color:white}
+.side-footer{border-top:1px solid var(--line);padding:13px 7px 2px;color:var(--muted);font-size:12px}.connection{display:flex;align-items:center;gap:8px;margin-bottom:7px}.dot{width:8px;height:8px;border-radius:50%;background:#e4a64b}.dot.ok{background:#35c99a}.dot.bad{background:#ef6878}
+.main{min-width:0;display:flex;flex-direction:column;height:100vh}.topbar{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:15px}.top-title{font-weight:650}.top-title span{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
+.model-wrap{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.model-wrap select{max-width:min(42vw,330px);background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:9px;outline:none}
+.chat{flex:1;overflow:auto;padding:30px 22px 18px}.welcome{max-width:760px;margin:10vh auto 0;text-align:center}.orb{width:58px;height:58px;border-radius:19px;margin:0 auto 20px;background:linear-gradient(135deg,#8b6cff,#39d6c4);display:grid;place-items:center;color:#090b12;font-size:28px;font-weight:900;box-shadow:0 10px 50px #755cff33}.welcome h1{font-size:34px;line-height:1.15;margin:0 0 12px}.gradient{background:linear-gradient(90deg,#a58bff,#56dfce);color:transparent;background-clip:text}.welcome p{color:var(--muted);margin:0 auto;max-width:520px}.chips{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:27px}.chip{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:8px 12px;color:#b8c1d5;font-size:12px}
+.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:22px}.message{display:grid;grid-template-columns:34px minmax(0,1fr);gap:13px;align-items:start}.avatar{width:32px;height:32px;border-radius:10px;background:#202438;display:grid;place-items:center;font-size:13px;font-weight:750}.message.assistant .avatar{background:linear-gradient(135deg,#8b6cff,#39d6c4);color:#080a12}.bubble{min-width:0;padding-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}.message.user .bubble{background:#171b29;border:1px solid #242a3b;border-radius:13px;padding:11px 14px}.message.assistant .bubble{color:#e4e8f2}.bubble pre{white-space:pre-wrap;background:#080a10;border:1px solid var(--line);border-radius:9px;padding:12px;overflow:auto}.bubble code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:.92em}.bubble strong{color:white}
+.composer-area{padding:10px 22px 18px}.composer{max-width:850px;margin:0 auto;border:1px solid #343b50;background:#121622;border-radius:16px;padding:11px 12px 8px;box-shadow:0 12px 40px #0004}.composer:focus-within{border-color:#7060bd}.composer textarea{width:100%;resize:none;max-height:180px;min-height:48px;background:transparent;border:0;outline:0;color:var(--text);padding:5px 7px}.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 0}.tools{display:flex;align-items:center;gap:7px}.tool-btn{border:1px solid var(--line);background:#191e2c;border-radius:9px;padding:7px 10px;color:#b8c1d5;font-size:12px}.tool-btn:hover{color:white;border-color:#696080}.send{border:0;background:linear-gradient(110deg,#9276ff,#45cdbd);color:#080a12;border-radius:10px;padding:8px 15px;font-weight:750}.send:disabled{opacity:.45;cursor:not-allowed}.hint{text-align:center;color:#737d91;font-size:11px;margin-top:9px}.error{max-width:850px;margin:0 auto 10px;color:#ffb4bd;background:#341820;border:1px solid #63303a;border-radius:10px;padding:10px 13px;font-size:13px;display:none}
+.mobile-menu{display:none}
+@media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:none}.topbar{padding:0 13px;height:58px}.top-title span{display:none}.model-wrap{gap:5px}.model-wrap select{max-width:48vw;font-size:11px}.chat{padding:20px 13px}.composer-area{padding:8px 12px 13px}.welcome{margin-top:13vh}.welcome h1{font-size:28px}.mobile-menu{display:inline-block}.messages{gap:17px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="logo">B</div><div><strong>Blitzed AI</strong><small>Local intelligence</small></div></div>
+  <button class="new-chat" id="newChat">＋ &nbsp; New chat</button>
+  <div class="section-label">YOUR CHATS</div>
+  <div class="history" id="history"></div>
+  <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div>Chats are saved in this browser.</div></div>
+</aside>
+<main class="main">
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button></div></header>
+  <section class="chat" id="chat">
+    <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
+    <div class="messages" id="messages"></div>
+  </section>
+  <div class="composer-area"><div class="error" id="error"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Message Blitzed AI… (Enter to send, Shift + Enter for new line)"></textarea><div class="composer-bottom"><div class="tools"><button class="tool-btn" id="attach">＋ Attach text file</button><input id="fileInput" type="file" hidden accept=".txt,.md,.csv,.json,.js,.ts,.html,.css,.py,.xml,.log"><span id="fileLabel" style="font-size:11px;color:#929bb0"></span></div><button class="send" id="send">Send ↑</button></div></div><div class="hint">Runs locally through LM Studio · Your prompts are sent to your local server</div></div>
+</main>
+</div>
+<script>
+(() => {
+const API = 'http://127.0.0.1:1234/v1';
+const $ = id => document.getElementById(id);
+const state = { chats: [], activeId: null, models: [], busy: false, attached: '' };
+const KEY = 'blitzed_ai_chats_v1';
+const preferred = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b'];
+function loadChats(){try{state.chats=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
+function saveChats(){try{localStorage.setItem(KEY,JSON.stringify(state.chats))}catch{showError('Browser storage is full. Consider deleting some older chats.');}}
+function active(){return state.chats.find(c=>c.id===state.activeId)}
+function status(ok,msg){$('topDot').className='dot '+(ok?'ok':'bad');$('sideDot').className='dot '+(ok?'ok':'bad');$('topStatus').textContent=msg;$('sideStatus').textContent=msg;}
+function showError(msg){$('error').textContent=msg;$('error').style.display='block'}
+function clearError(){$('error').style.display='none'}
+async function discover(){
+  try{
+    const r=await fetch(API+'/models');if(!r.ok)throw new Error('HTTP '+r.status);
+    const data=await r.json();state.models=(data.data||[]).map(x=>x.id).filter(x=>!x.toLowerCase().includes('embedding'));
+    if(!state.models.length)throw new Error('No chat models were returned.');
+    const select=$('modelSelect'), old=select.value;select.innerHTML='';
+    state.models.forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;select.appendChild(o)});
+    select.value=state.models.includes(old)?old:(preferred.find(x=>state.models.includes(x))||state.models[0]);
+    status(true,'LM Studio connected');clearError();
+  }catch(e){
+    status(false,'LM Studio offline');
+    $('modelSelect').innerHTML='<option value="">No models found</option>';
+    showError('Could not reach LM Studio at '+API+'. Open LM Studio, start the local server, load a chat model, and check that CORS allows this website. Details: '+e.message);
+  }
+}
+function renderHistory(){
+ const host=$('history');host.innerHTML='';
+ state.chats.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.activeId?' active':'');b.textContent=c.title||'New chat';b.title=c.title||'New chat';b.onclick=()=>{state.activeId=c.id;renderHistory();renderMessages()};host.appendChild(b)});
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function formatText(s){
+ let out=esc(s);
+ out=out.replace(/`([^`]+)`/g,'<code>$1</code>');
+ out=out.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+ out=out.replace(/^### (.*)$/gm,'<strong>$1</strong>').replace(/^## (.*)$/gm,'<strong>$1</strong>');
+ return out;
+}
+function renderMessages(){
+ const c=active(), host=$('messages');host.innerHTML='';$('welcome').style.display=c&&c.messages.length?'none':'block';
+ if(!c)return;
+ c.messages.forEach(m=>{const row=document.createElement('div');row.className='message '+m.role;const av=document.createElement('div');av.className='avatar';av.textContent=m.role==='user'?'Y':'B';const bubble=document.createElement('div');bubble.className='bubble';bubble.innerHTML=formatText(m.content).replace(/\n/g,'<br>');row.append(av,bubble);host.appendChild(row)});
+ $('chat').scrollTop=$('chat').scrollHeight;
+}
+function newChat(){
+ const c={id:crypto.randomUUID(),title:'New chat',messages:[],updated:Date.now()};state.chats.unshift(c);state.activeId=c.id;saveChats();renderHistory();renderMessages();$('prompt').focus();
+}
+function setBusy(v){state.busy=v;$('send').disabled=v;$('send').textContent=v?'Thinking…':'Send ↑';}
+async function send(){
+ if(state.busy)return;const input=$('prompt'),text=input.value.trim();if(!text&&!state.attached)return;
+ clearError();
+ if(!state.models.length){showError('No model is available. Connect LM Studio and refresh models first.');return}
+ if(!active())newChat();
+ const c=active();let userText=text;
+ if(state.attached)userText+=(userText?'\n\n':'')+'Attached file content:\n'+state.attached;
+ c.messages.push({role:'user',content:userText});if(c.messages.length===1)c.title=(text||'Attached file').slice(0,42);
+ input.value='';input.style.height='auto';state.attached='';$('fileLabel').textContent='';renderMessages();renderHistory();saveChats();
+ const assistant={role:'assistant',content:''};c.messages.push(assistant);renderMessages();
+ const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
+ try{
+   const messages=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.content}));
+   const response=await fetch(API+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('modelSelect').value,messages,temperature:0.7,stream:true})});
+   if(!response.ok){const t=await response.text();throw new Error('LM Studio returned '+response.status+': '+t.slice(0,500))}
+   if(!response.body)throw new Error('Streaming is not supported by this browser.');
+   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+   while(true){
+     const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});
+     const lines=buffer.split('\n');buffer=lines.pop()||'';
+     for(const line of lines){const s=line.trim();if(!s.startsWith('data:'))continue;const payload=s.slice(5).trim();if(payload==='[DONE]')continue;
+       try{const data=JSON.parse(payload);const delta=data.choices?.[0]?.delta?.content;if(typeof delta==='string'){assistant.content+=delta;if(bubble)bubble.innerHTML=formatText(assistant.content).replace(/\n/g,'<br>');$('chat').scrollTop=$('chat').scrollHeight}}catch{}}
+   }
+   if(!assistant.content)assistant.content='The model returned an empty response.';
+ }catch(e){assistant.content='';showError('Could not complete the request. '+e.message+' Check that the selected model is loaded in LM Studio and that its server is running.');c.messages.pop();}
+ finally{setBusy(false);saveChats();renderMessages();renderHistory();}
+}
+$('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+$('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('prompt').style.height=Math.min($('prompt').scrollHeight,180)+'px'});
+$('attach').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
+loadChats();renderHistory();if(active())renderMessages();discover();
+})();
+</script>
+</body>
+</html>
