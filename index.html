@@ -403,7 +403,10 @@ async function send(){
  }catch(e){assistant.content='';showError('Could not complete the request. '+e.message+' Check that the selected model is loaded in LM Studio and that its server is running.');c.messages.pop();}
  finally{if(c.messages.filter(m=>m.role==='user').length===1&&c.messages.some(m=>m.role==='assistant'&&m.content))await refineChatTitle(c);setBusy(false);saveChats();renderMessages();renderHistory();}
 }
-$('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;\n$('connectionButton').onclick=()=>{$('serverAddress').value=API;$('serverApiKey').value='';$('connectionOverlay').classList.add('open')};\n$('connectionCancel').onclick=()=>$('connectionOverlay').classList.remove('open');\n$('connectionSave').onclick=()=>{const address=$('serverAddress').value.trim().replace(/\\/+$/,'');if(!/^https?:\\/\\//i.test(address)){showError('Enter a valid server address beginning with http:// or https://');return}API=address.endsWith('/v1')?address:address+'/v1';localStorage.setItem(API_URL_KEY,API);const key=$('serverApiKey').value.trim();if(key)localStorage.setItem(API_TOKEN_KEY,key);$('serverApiKey').value='';$('connectionOverlay').classList.remove('open');discover()};
+$('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
+$('connectionButton').onclick=()=>{$('serverAddress').value=API;$('serverApiKey').value='';$('connectionOverlay').classList.add('open')};
+$('connectionCancel').onclick=()=>$('connectionOverlay').classList.remove('open');
+$('connectionSave').onclick=()=>{const address=$('serverAddress').value.trim().replace(/\\/+$/,'');if(!/^https?:\\/\\//i.test(address)){showError('Enter a valid server address beginning with http:// or https://');return}API=address.endsWith('/v1')?address:address+'/v1';localStorage.setItem(API_URL_KEY,API);const key=$('serverApiKey').value.trim();if(key)localStorage.setItem(API_TOKEN_KEY,key);$('serverApiKey').value='';$('connectionOverlay').classList.remove('open');discover()};
 $('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
 $('emailAuthToggle').onclick=()=>{const p=$('emailAuthPanel');p.classList.toggle('open');$('emailAuthToggle').textContent=p.classList.contains('open')?'Hide email sign-in':'Use email and password instead';};
 
