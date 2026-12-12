@@ -250,7 +250,7 @@ function renderHistory(){
    b.onclick=()=>{state.activeId=c.id;renderHistory();renderMessages()};
    const actions=document.createElement('div');actions.className='history-actions';
    const rename=document.createElement('button');rename.className='history-action';rename.type='button';rename.textContent='✎';rename.title='Rename chat';
-   rename.onclick=()=>{const next=window.prompt('Rename this chat:',c.title||'New chat');if(next===null)return;const title=next.trim();if(!title){showError('Chat title cannot be empty.');return;}c.title=title.slice(0,80);c.updated=Date.now();saveChats();renderHistory();};
+   rename.onclick=()=>{const next=window.prompt('Rename this chat:',c.title||'New chat');if(next===null)return;const title=next.trim();if(!title){showError('Chat title cannot be empty.');return;}c.title=title.slice(0,80);c.titleManuallyRenamed=true;c.updated=Date.now();saveChats();renderHistory();};
    const del=document.createElement('button');del.className='history-action delete';del.type='button';del.textContent='×';del.title='Delete chat';
    del.onclick=async()=>{if(!window.confirm('Delete “'+(c.title||'New chat')+'”? This cannot be undone.'))return;state.chats=state.chats.filter(x=>x.id!==c.id);if(state.activeId===c.id)state.activeId=state.chats[0]?.id||null;saveChats();if(state.user){const {error}=await dataClient.from('conversations').delete().eq('id',c.id);if(error)showError('Could not delete cloud chat: '+error.message)}renderHistory();renderMessages();};
    actions.append(rename,del);item.append(b,actions);host.appendChild(item);
@@ -324,6 +324,20 @@ function newChat(){
  const c={id:crypto.randomUUID(),title:'New chat',messages:[],updated:Date.now()};state.chats.unshift(c);state.activeId=c.id;saveChats();renderHistory();renderMessages();$('prompt').focus();
 }
 function setBusy(v){state.busy=v;$('send').disabled=v;$('send').textContent=v?'Thinking…':'Send ↑';}
+async function refineChatTitle(c){
+ if(!c||c.titleManuallyRenamed||c.titleRefined)return;
+ const firstUser=c.messages.find(m=>m.role==='user');
+ const firstAssistant=c.messages.find(m=>m.role==='assistant'&&m.content);
+ if(!firstUser||!firstAssistant)return;
+ c.titleRefined=true;
+ try{
+  const response=await fetch(API+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:$('modelSelect').value,temperature:0.3,stream:false,messages:[{role:'system',content:'Create a concise, clear chat title based on this conversation. Return only the title, 3 to 7 words, no quotation marks, no explanation.'},{role:'user',content:'User: '+firstUser.content+'\\nAssistant: '+firstAssistant.content.slice(0,1200)}]})});
+  if(!response.ok)throw new Error('Title request failed');
+  const data=await response.json();
+  const title=(data.choices?.[0]?.message?.content||'').trim().replace(/^["'“”]+|["'“”]+$/g,'').replace(/\\s+/g,' ');
+  if(title&&!c.titleManuallyRenamed){c.title=title.slice(0,60);c.updated=Date.now();saveChats();renderHistory();}
+ }catch(e){c.titleRefined=false;}
+}
 async function send(){
  if(!state.user){openAuth();return;}
  if(state.busy)return;const input=$('prompt'),text=input.value.trim();if(!text&&!state.attached)return;
@@ -332,7 +346,7 @@ async function send(){
  if(!active())newChat();
  const c=active();let userText=text;
  if(state.attached)userText+=(userText?'\n\n':'')+'Attached file content:\n'+state.attached;
- c.messages.push({role:'user',content:userText});if(c.messages.filter(m=>m.role==='user').length===1){const first=(text||'Attached file').replace(/\\s+/g,' ').trim();c.title=(first.length>38?first.slice(0,38).trimEnd()+'…':first)||'New chat';}
+ c.messages.push({role:'user',content:userText});
  input.value='';input.style.height='auto';state.attached='';$('fileLabel').textContent='';renderMessages();renderHistory();saveChats();
  const assistant={role:'assistant',content:''};c.messages.push(assistant);renderMessages();
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
@@ -350,7 +364,7 @@ async function send(){
    }
    if(!assistant.content)assistant.content='The model returned an empty response.';
  }catch(e){assistant.content='';showError('Could not complete the request. '+e.message+' Check that the selected model is loaded in LM Studio and that its server is running.');c.messages.pop();}
- finally{setBusy(false);saveChats();renderMessages();renderHistory();}
+ finally{if(c.messages.filter(m=>m.role==='user').length===1&&c.messages.some(m=>m.role==='assistant'&&m.content))await refineChatTitle(c);setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
 $('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
