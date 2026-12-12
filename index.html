@@ -91,9 +91,12 @@ const KEY = 'blitzed_ai_chats_v1';
 const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
 function isAllowedModel(id){
   const normalized=String(id).toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const compact=normalized.replace(/-/g,'');
   return allowedModels.includes(id)
     || (normalized.includes('llama-3-1-8b') && normalized.includes('llama'))
-    || (normalized.includes('phi-3-1-mini-4k') && normalized.includes('phi'));
+    || (normalized.includes('phi-3-1-mini-4k') && normalized.includes('phi'))
+    || normalized.includes('gpt-oss-120b') || compact.includes('gptoss120b')
+    || normalized.includes('qwen3-8-27b') || normalized.includes('qwen-3-8-27b');
 }
 function loadChats(){try{state.chats=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
 function saveChats(){try{localStorage.setItem(KEY,JSON.stringify(state.chats));scheduleCloudSync()}catch{showError('Browser storage is full. Consider deleting some older chats.');}}
