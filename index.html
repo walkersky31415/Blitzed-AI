@@ -64,7 +64,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
   <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div class="cloud-note">Sign in to sync chats across devices.</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><span class="auto-model-label" title="Blitzed AI automatically selects a model for each task">✦ Auto model</span><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="pluginsButton" type="button" title="Browse plugins">🧩 Plugins</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose AI model" title="Choose a loaded model or let Blitzed AI select automatically"><option value="">✦ Auto model</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="pluginsButton" type="button" title="Browse plugins">🧩 Plugins</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
   <section class="chat" id="chat">
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
@@ -138,17 +138,12 @@ let dataClient=cloud;
 const externalCloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{accessToken:async()=>{const t=await getArcadeTokens();return t?.access_token||null;}});
 const OWNER_KEY = 'blitzed_ai_chat_owner_v1';
 const $ = id => document.getElementById(id);
-const state={chats:[],activeId:null,models:[],activeModel:null,busy:false,attached:'',attachedImage:null,user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
+const state={chats:[],activeId:null,models:[],activeModel:null,manualModel:'',busy:false,attached:'',attachedImage:null,user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
 const KEY = 'blitzed_ai_chats_v1';
-const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','qwen/qwen3-vl-4b','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
-function isAllowedModel(id){
-  const normalized=String(id).toLowerCase().replace(/[^a-z0-9]+/g,'-');
-  const compact=normalized.replace(/-/g,'');
-  return allowedModels.includes(id)
-    || (normalized.includes('llama-3-1-8b') && normalized.includes('llama'))
-    || (normalized.includes('phi-3-1-mini-4k') && normalized.includes('phi'))
-    || normalized.includes('gpt-oss-120b') || compact.includes('gptoss120b')
-    || normalized.includes('qwen3-8-27b') || normalized.includes('qwen-3-8-27b');
+function isChatModel(id){
+  const name=String(id||'').toLowerCase();
+  // LM Studio lists embedding models alongside chat models; keep those out of the chat picker.
+  return !!name && !/(embed|embedding|rerank|whisper|tts|speech)/.test(name);
 }
 function dedupeChats(chats){
  const seen=new Set();
@@ -293,15 +288,23 @@ function showError(msg){$('error').textContent=msg;$('error').style.display='blo
 function clearError(){$('error').style.display='none'}
 async function discover(){
   try{
+    const previous=state.manualModel;
     const r=await fetch(API+'/models',{headers:lmHeaders()});if(!r.ok)throw new Error('HTTP '+r.status);
-    const data=await r.json();state.models=(data.data||[]).map(x=>x.id).filter(isAllowedModel);
-    if(!state.models.length)throw new Error('None of your selected models are currently loaded in LM Studio. Load one of them, then refresh.');
+    const data=await r.json();
+    state.models=[...new Set((data.data||[]).map(x=>x.id).filter(isChatModel))];
+    if(!state.models.length)throw new Error('No chat models are currently loaded in LM Studio.');
+    const picker=$('modelSelect');
+    if(picker){
+      picker.innerHTML='<option value="">✦ Auto model</option>'+state.models.map(id=>'<option value="'+id.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+id.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+      state.manualModel=state.models.includes(previous)?previous:'';
+      picker.value=state.manualModel;
+    }
     state.activeModel=state.models[0];
-    status(true,'LM Studio connected · Auto model');clearError();
+    status(true,'LM Studio connected · '+state.models.length+' chat models');clearError();
   }catch(e){
     status(false,'LM Studio offline');
     state.activeModel=null;
-    showError('Could not reach LM Studio at '+API+'. Open LM Studio, start the local server, load a chat model, and check that CORS allows this website. Details: '+e.message);
+    showError('Could not reach LM Studio at '+API+'. Open LM Studio, start the local server, and check that CORS allows this website. Details: '+e.message);
   }
 }
 function chooseBestModel(promptText,modelIds){
@@ -436,7 +439,7 @@ async function send(){
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
  try{
    const messages=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.content}));
-   state.activeModel=imageForRequest?(state.models.includes('qwen/qwen3-vl-4b')?'qwen/qwen3-vl-4b':null):chooseBestModel(userText,state.models);
+   state.activeModel=imageForRequest?(state.models.find(id=>/qwen.*3.*vl|vl.*qwen/i.test(id))||null):(state.manualModel||chooseBestModel(userText,state.models));
    if(imageForRequest&&!state.activeModel)throw new Error('Qwen3-VL-4B is not available on the connected LM Studio server. Refresh models and check that it is loaded.');
    if(imageForRequest){const last=messages[messages.length-1];last.content=[{type:'text',text:last.content||'Describe this image.'},{type:'image_url',image_url:{url:imageForRequest}}];}
    const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:state.activeModel,messages,temperature:0.7,stream:true})});
@@ -454,6 +457,7 @@ async function send(){
  finally{if(c.messages.filter(m=>m.role==='user').length===1&&c.messages.some(m=>m.role==='assistant'&&m.content))await refineChatTitle(c);setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
+$('modelSelect').onchange=e=>{state.manualModel=e.target.value;status(true,state.manualModel?'Model selected · '+state.manualModel:'LM Studio connected · Auto model');};
 $('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
 $('emailAuthToggle').onclick=()=>{const p=$('emailAuthPanel');p.classList.toggle('open');$('emailAuthToggle').textContent=p.classList.contains('open')?'Hide email sign-in':'Use email and password instead';};
 
