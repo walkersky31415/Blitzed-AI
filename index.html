@@ -45,7 +45,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
   <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div class="cloud-note">Sign in to sync chats across devices.</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><select id="serverSelect" aria-label="Choose LM Studio server"><option value="local">My Mac</option><option value="dad">Dad&#39;s Mac</option></select><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="account-button" id="accountButton">Account</button></div></header>
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="account-button" id="accountButton">Account</button></div></header>
   <section class="chat" id="chat">
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
@@ -74,7 +74,6 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 <script>
 (() => {
 const LOCAL_API='http://127.0.0.1:1234/v1'; let API=LOCAL_API;
-const DAD_API_KEY='blitzed_ai_dad_lmstudio_url_v1';
 const ARCADE_AUTH_URL='https://asvseemkpvbftpodimtq.supabase.co/auth/v1';
 const ARCADE_CLIENT_ID='3ed3ab87-b051-403c-9058-dd4f5a990c2a';
 const ARCADE_REDIRECT_URI='https://walkersky31415.github.io/Blitzed-AI/';
@@ -225,20 +224,6 @@ async function handleAuthChange(session){
 }
 
 function active(){return state.chats.find(c=>c.id===state.activeId)}
-function setupServers(){
- const selector=$('serverSelect');
- selector.addEventListener('change',()=>{
-  if(selector.value==='dad'){
-   let address=localStorage.getItem(DAD_API_KEY)||'';
-   if(!address)address=prompt("Enter Dad's Mac LM Studio address, for example http://192.168.1.25:1234");
-   if(!address){selector.value='local';return;}
-   address=address.trim().replace(/\/$/,'').replace(/\/v1$/,'');
-   if(!/^https?:\/\//i.test(address)){showError('Enter a complete address starting with http:// or https://');selector.value='local';return;}
-   localStorage.setItem(DAD_API_KEY,address);API=address+'/v1';
-  }else API=LOCAL_API;
-  state.models=[];discover();
- });
-}
 function status(ok,msg){$('topDot').className='dot '+(ok?'ok':'bad');$('sideDot').className='dot '+(ok?'ok':'bad');$('topStatus').textContent=msg;$('sideStatus').textContent=msg;}
 function showError(msg){$('error').textContent=msg;$('error').style.display='block'}
 function clearError(){$('error').style.display='none'}
@@ -370,7 +355,7 @@ async function send(){
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
 $('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
 $('emailAuthToggle').onclick=()=>{const p=$('emailAuthPanel');p.classList.toggle('open');$('emailAuthToggle').textContent=p.classList.contains('open')?'Hide email sign-in':'Use email and password instead';};
-setupServers();
+
 $('accountButton').onclick=openAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
 $('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay')&&!state.user)$('authEmail').focus()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
