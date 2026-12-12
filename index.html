@@ -69,7 +69,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
   </section>
-  <div class="composer-area"><div class="error" id="error"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Message Blitzed AI… (Enter to send, Shift + Enter for new line)"></textarea><div class="composer-bottom"><div class="tools"><button class="tool-btn" id="attach">＋ Attach text file</button><input id="fileInput" type="file" hidden accept=".txt,.md,.csv,.json,.js,.ts,.html,.css,.py,.xml,.log"><span id="fileLabel" style="font-size:11px;color:#929bb0"></span></div><button class="send" id="send">Send ↑</button></div></div><div class="hint">Runs locally through LM Studio · Your prompts are sent to your local server</div></div>
+  <div class="composer-area"><div class="error" id="error"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Message Blitzed AI… (Enter to send, Shift + Enter for new line)"></textarea><div class="composer-bottom"><div class="tools"><button class="tool-btn" id="attach">＋ Attach text file</button><input id="fileInput" type="file" hidden accept=".txt,.md,.csv,.json,.js,.ts,.html,.css,.py,.xml,.log"><button class="tool-btn" id="attachImage" type="button">▧ Add image</button><input id="imageInput" type="file" hidden accept="image/*"><span id="fileLabel" style="font-size:11px;color:#929bb0"></span></div><button class="send" id="send">Send ↑</button></div></div><div class="hint">Runs locally through LM Studio · Your prompts are sent to your local server</div></div>
 <iframe id="friendsFrame" title="Blitzed AI Friends" allow="camera; microphone; autoplay; fullscreen"></iframe>
 </main>
 </div>
@@ -138,9 +138,9 @@ let dataClient=cloud;
 const externalCloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{accessToken:async()=>{const t=await getArcadeTokens();return t?.access_token||null;}});
 const OWNER_KEY = 'blitzed_ai_chat_owner_v1';
 const $ = id => document.getElementById(id);
-const state={chats:[],activeId:null,models:[],activeModel:null,busy:false,attached:'',user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
+const state={chats:[],activeId:null,models:[],activeModel:null,busy:false,attached:'',attachedImage:null,user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
 const KEY = 'blitzed_ai_chats_v1';
-const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
+const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','qwen/qwen3-vl-4b','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
 function isAllowedModel(id){
   const normalized=String(id).toLowerCase().replace(/[^a-z0-9]+/g,'-');
   const compact=normalized.replace(/-/g,'');
@@ -423,19 +423,19 @@ async function refineChatTitle(c){
 }
 async function send(){
  if(!state.user){openAuth();return;}
- if(state.busy)return;const input=$('prompt'),text=input.value.trim();if(!text&&!state.attached)return;
+ if(state.busy)return;const input=$('prompt'),text=input.value.trim();if(!text&&!state.attached&&!state.attachedImage)return;
  clearError();
  if(!state.models.length){showError('No model is available. Connect LM Studio and refresh models first.');return}
  if(!active())newChat();
  const c=active();let userText=text;
- if(state.attached)userText+=(userText?'\n\n':'')+'Attached file content:\n'+state.attached;
+ if(state.attached)userText+=(userText?'\n\n':'')+'Attached file content:\n'+state.attached;\n if(state.attachedImage)userText+=(userText?'\n\n':'')+'[Image attached for visual analysis]';
  c.messages.push({role:'user',content:userText});
- input.value='';input.style.height='auto';state.attached='';$('fileLabel').textContent='';renderMessages();renderHistory();saveChats();
+ input.value='';input.style.height='auto';state.attached='';const imageForRequest=state.attachedImage;state.attachedImage=null;$('fileLabel').textContent='';renderMessages();renderHistory();saveChats();
  const assistant={role:'assistant',content:''};c.messages.push(assistant);renderMessages();
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
  try{
    const messages=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.content}));
-   state.activeModel=chooseBestModel(userText,state.models);
+   state.activeModel=imageForRequest?(state.models.includes('qwen/qwen3-vl-4b')?'qwen/qwen3-vl-4b':null):chooseBestModel(userText,state.models);\n   if(imageForRequest&&!state.activeModel)throw new Error('Qwen3-VL-4B is not available on the connected LM Studio server. Refresh models and check that it is loaded.');\n   if(imageForRequest){const last=messages[messages.length-1];last.content=[{type:'text',text:last.content||'Describe this image.'},{type:'image_url',image_url:{url:imageForRequest}}];}
    const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:state.activeModel,messages,temperature:0.7,stream:true})});
    if(!response.ok){const t=await response.text();throw new Error('LM Studio returned '+response.status+': '+t.slice(0,500))}
    if(!response.body)throw new Error('Streaming is not supported by this browser.');
@@ -484,7 +484,7 @@ cloud.auth.getSession().then(async ({data})=>{
 $('messages').addEventListener('click',async e=>{const b=e.target.closest('.copy-code');if(!b)return;const code=b.closest('.code-block')?.querySelector('code')?.textContent||'';try{await navigator.clipboard.writeText(code);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy code',1400)}catch{b.textContent='Copy failed';}});
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 $('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('prompt').style.height=Math.min($('prompt').scrollHeight,180)+'px'});
-$('attach').onclick=()=>$('fileInput').click();
+$('attach').onclick=()=>$('fileInput').click();\n$('attachImage').onclick=()=>$('imageInput').click();\n$('imageInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){showError('Please choose an image file.');e.target.value='';return;}if(f.size>8*1024*1024){showError('Images must be 8 MB or smaller for this version.');e.target.value='';return;}try{state.attachedImage=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not read image'));reader.readAsDataURL(f);});$('fileLabel').textContent=f.name+' attached';clearError();}catch(err){showError(err.message||'Could not read that image.');}e.target.value=''};
 $('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
 loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');
 finishArcadeCallback().catch(e=>{$('authMessage').textContent=e.message||'Blitzed Arcade sign-in failed.';});
