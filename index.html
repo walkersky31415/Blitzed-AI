@@ -136,7 +136,18 @@ function isAllowedModel(id){
     || normalized.includes('gpt-oss-120b') || compact.includes('gptoss120b')
     || normalized.includes('qwen3-8-27b') || normalized.includes('qwen-3-8-27b');
 }
-function loadChats(){try{state.chats=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
+function dedupeChats(chats){
+ const seen=new Set();
+ return (chats||[]).filter(c=>{
+  const messages=Array.isArray(c.messages)?c.messages:[];
+  // Keep empty drafts separate; only merge exact copies of real conversations.
+  if(!messages.length)return true;
+  const signature=String(c.title||'').trim().toLowerCase()+'|'+JSON.stringify(messages);
+  if(seen.has(signature))return false;
+  seen.add(signature);return true;
+ });
+}
+function loadChats(){try{state.chats=dedupeChats(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{state.chats=[]} if(state.chats.length){state.activeId=state.chats[0].id;}}
 function saveChats(){try{localStorage.setItem(KEY,JSON.stringify(state.chats));scheduleCloudSync()}catch{showError('Browser storage is full. Consider deleting some older chats.');}}
 let syncTimer=null;
 function scheduleCloudSync(){if(!state.user||!state.cloudReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncCloudChats,700)}
@@ -155,7 +166,7 @@ async function loadCloudChats(user){
  if(error){showError('Could not load cloud chats: '+error.message);return}
  const owner=localStorage.getItem(OWNER_KEY);
  if(owner && owner!==user.id){
-  state.chats=(data||[]).map(r=>({id:r.id,title:r.title,messages:r.messages||[],createdAt:Date.parse(r.created_at)||Date.now(),updated:Date.parse(r.updated_at)||Date.now()}));
+  state.chats=dedupeChats((data||[]).map(r=>({id:r.id,title:r.title,messages:r.messages||[],createdAt:Date.parse(r.created_at)||Date.now(),updated:Date.parse(r.updated_at)||Date.now()})));
  }else{
   const byId=new Map(state.chats.map(c=>[c.id,c]));
   for(const r of (data||[])){
@@ -163,7 +174,7 @@ async function loadCloudChats(user){
    const local=byId.get(r.id);
    if(!local||remote.updated>(local.updated||0))byId.set(r.id,remote);
   }
-  state.chats=Array.from(byId.values()).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  state.chats=dedupeChats(Array.from(byId.values()).sort((a,b)=>(b.updated||0)-(a.updated||0)));
  }
  localStorage.setItem(OWNER_KEY,user.id);
  state.activeId=state.chats[0]?.id||null;
