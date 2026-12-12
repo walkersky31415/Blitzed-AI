@@ -111,6 +111,7 @@ function toggleFriendsView(){
  $('topStatus').textContent=opening?'Friends & social':'Local workspace';
  if(opening&&!friendsFrameLoaded){$('friendsFrame').srcdoc=FRIENDS_PAGE_SOURCE;friendsFrameLoaded=true;}
 }
+window.toggleFriendsView=toggleFriendsView;
 
 const ARCADE_AUTH_URL='https://asvseemkpvbftpodimtq.supabase.co/auth/v1';
 const ARCADE_CLIENT_ID='3ed3ab87-b051-403c-9058-dd4f5a990c2a';
