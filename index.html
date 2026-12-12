@@ -44,6 +44,14 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 .fundraiser-card{width:min(440px,100%);background:#121827;border:1px solid #343b55;border-radius:18px;padding:25px;box-shadow:0 24px 90px #0009}
 .fundraiser-card h2{margin:0 0 10px;font-size:22px}.fundraiser-card p{color:#aeb7ca;line-height:1.6;margin:0 0 18px}
 .fundraiser-actions{display:flex;justify-content:flex-end;gap:9px}
+.plugin-overlay{position:fixed;inset:0;z-index:10000;display:none;place-items:center;background:#03050bdc;padding:18px}.plugin-overlay.open{display:grid}
+.plugin-card{width:min(900px,100%);max-height:min(86vh,850px);overflow:auto;background:#101624;border:1px solid #343b55;border-radius:18px;padding:22px;box-shadow:0 24px 90px #0009}
+.plugin-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px}.plugin-head h2{margin:0;font-size:23px}.plugin-sub{color:#aeb7ca;margin:0 0 16px;font-size:13px}
+.plugin-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.plugin-toolbar input{flex:1;min-width:180px;background:#090d16;border:1px solid #30384b;color:var(--text);border-radius:9px;padding:10px}
+.plugin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.plugin-item{background:#151c2b;border:1px solid #2b3449;border-radius:13px;padding:15px;display:flex;flex-direction:column;gap:9px;min-height:180px}
+.plugin-item h3{margin:0;font-size:15px}.plugin-item p{margin:0;color:#aeb7ca;font-size:12px;flex:1}.plugin-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#8995ad;font-size:11px}
+.plugin-item button{border:1px solid #48406a;background:#211d38;color:#d9d0ff;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700}.plugin-item button.installed{border-color:#286c60;background:#12352f;color:#a9f0d9}
+.plugin-foot{color:#7f8aa1;font-size:11px;margin-top:14px}@media(max-width:720px){.plugin-card{padding:15px}.plugin-head h2{font-size:19px}}
 </style>
 </head>
 <body>
@@ -56,7 +64,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
   <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div class="cloud-note">Sign in to sync chats across devices.</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="pluginsButton" type="button" title="Browse plugins">🧩 Plugins</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
   <section class="chat" id="chat">
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
@@ -65,6 +73,11 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 <iframe id="friendsFrame" title="Blitzed AI Friends" allow="camera; microphone; autoplay; fullscreen"></iframe>
 </main>
 </div>
+<div class="plugin-overlay" id="pluginOverlay" role="dialog" aria-modal="true" aria-labelledby="pluginTitle">
+<section class="plugin-card"><div class="plugin-head"><h2 id="pluginTitle">🧩 Plugin Marketplace</h2><button class="tool-btn" id="pluginClose" type="button">Close</button></div>
+<p class="plugin-sub">Explore add-ons for Blitzed AI. Install a plugin to add it to your list, then enable or disable it whenever you like.</p>
+<div class="plugin-toolbar"><input id="pluginSearch" type="search" placeholder="Search plugins…" aria-label="Search plugins"><select id="pluginFilter" aria-label="Filter plugins"><option value="all">All plugins</option><option value="installed">Installed</option><option value="available">Not installed</option></select></div>
+<div class="plugin-grid" id="pluginGrid"></div><p class="plugin-foot">Marketplace preview: your plugin choices are saved in this browser. Actual plugin integrations and their permissions will be added in a later update.</p></section></div>
 <div class="fundraiser-overlay" id="fundraiserOverlay" role="dialog" aria-modal="true" aria-labelledby="fundraiserTitle"><div class="fundraiser-card"><h2 id="fundraiserTitle">Support Blitzed AI</h2><p>Please donate! Your support will help us improve Blitzed AI, add features, and make the experience better. Thank you for supporting the project.</p><div class="fundraiser-actions"><button class="tool-btn" id="fundraiserClose" type="button">Close</button></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -428,6 +441,34 @@ $('attach').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
 loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');
 finishArcadeCallback().catch(e=>{$('authMessage').textContent=e.message||'Blitzed Arcade sign-in failed.';});
+
+const PLUGIN_CATALOG=[
+{id:'web-search',name:'Web Search',icon:'🌐',category:'Research',description:'Find current information on the web and bring useful sources into your chats.'},
+{id:'calculator',name:'Smart Calculator',icon:'🧮',category:'Tools',description:'Handle calculations, conversions, and multi-step maths.'},
+{id:'file-reader',name:'File Reader',icon:'📄',category:'Productivity',description:'Work with documents and extract useful information from your files.'},
+{id:'code-helper',name:'Code Helper',icon:'💻',category:'Development',description:'Extra coding workflows for explaining, reviewing, and improving code.'},
+{id:'image-tools',name:'Image Tools',icon:'🎨',category:'Creative',description:'Creative image workflows for supported image tools.'},
+{id:'voice-tools',name:'Voice Tools',icon:'🎙️',category:'Creative',description:'Voice input and audio-related tools for supported devices.'}
+];
+let installedPlugins={};try{installedPlugins=JSON.parse(localStorage.getItem('blitzed_ai_plugins_v1')||'{}')||{};}catch{installedPlugins={};}
+function savePlugins(){localStorage.setItem('blitzed_ai_plugins_v1',JSON.stringify(installedPlugins));}
+function renderPlugins(){
+const grid=$('pluginGrid');if(!grid)return;const query=($('pluginSearch').value||'').trim().toLowerCase(),filter=$('pluginFilter').value;
+const items=PLUGIN_CATALOG.filter(p=>{const state=installedPlugins[p.id],installed=!!state;return(filter==='all'||(filter==='installed'&&installed)||(filter==='available'&&!installed))&&(p.name+' '+p.category+' '+p.description).toLowerCase().includes(query);});
+grid.innerHTML='';if(!items.length){grid.innerHTML='<p class="plugin-sub">No plugins match your search.</p>';return;}
+items.forEach(p=>{const state=installedPlugins[p.id],installed=!!state,enabled=!!state?.enabled,card=document.createElement('article');card.className='plugin-item';
+const title=document.createElement('h3');title.textContent=p.icon+' '+p.name;const meta=document.createElement('div');meta.className='plugin-meta';
+const category=document.createElement('span');category.textContent=p.category;const status=document.createElement('span');status.textContent=installed?(enabled?'Enabled':'Disabled'):'Available';meta.append(category,status);
+const desc=document.createElement('p');desc.textContent=p.description;const action=document.createElement('button');action.type='button';action.dataset.pluginId=p.id;action.dataset.action=installed?'toggle':'install';action.textContent=installed?(enabled?'Disable':'Enable'):'Install';if(installed&&enabled)action.classList.add('installed');
+card.append(title,meta,desc,action);if(installed){const remove=document.createElement('button');remove.type='button';remove.dataset.pluginId=p.id;remove.dataset.action='remove';remove.textContent='Uninstall';card.append(remove);}grid.append(card);});
+}
+$('pluginsButton')?.addEventListener('click',()=>{$('pluginOverlay').classList.add('open');renderPlugins();});
+$('pluginClose')?.addEventListener('click',()=>$('pluginOverlay').classList.remove('open'));
+$('pluginOverlay')?.addEventListener('click',e=>{if(e.target===$('pluginOverlay'))$('pluginOverlay').classList.remove('open');});
+$('pluginSearch')?.addEventListener('input',renderPlugins);$('pluginFilter')?.addEventListener('change',renderPlugins);
+$('pluginGrid')?.addEventListener('click',e=>{const button=e.target.closest('button[data-plugin-id]');if(!button)return;const id=button.dataset.pluginId,action=button.dataset.action;
+if(action==='install')installedPlugins[id]={enabled:true};else if(action==='toggle'&&installedPlugins[id])installedPlugins[id].enabled=!installedPlugins[id].enabled;else if(action==='remove')delete installedPlugins[id];savePlugins();renderPlugins();});
+
 $('fundraiserButton')?.addEventListener('click',()=>$('fundraiserOverlay').classList.add('open'));
 $('fundraiserClose')?.addEventListener('click',()=>$('fundraiserOverlay').classList.remove('open'));
 $('fundraiserOverlay')?.addEventListener('click',e=>{if(e.target===$('fundraiserOverlay'))$('fundraiserOverlay').classList.remove('open')});
