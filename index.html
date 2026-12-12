@@ -29,7 +29,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 
 .auth-overlay{position:fixed;inset:0;z-index:50;background:#05070dcc;display:flex;align-items:center;justify-content:center;padding:18px}body.authenticated .auth-overlay{display:none}
 .auth-overlay.open{display:flex}.auth-card{width:min(420px,100%);background:#121622;border:1px solid #343b50;border-radius:18px;padding:23px;box-shadow:0 25px 90px #0009}
-.auth-card h2{margin:0 0 6px;font-size:22px}.auth-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
+.auth-card h2{margin:0 0 6px;font-size:22px}.arcade-login{width:100%;margin:10px 0 4px;padding:13px;border:0;border-radius:10px;background:linear-gradient(110deg,#9276ff,#45cdbd);color:#080a12;font-weight:800}.auth-divider{display:flex;align-items:center;gap:10px;color:#737d91;font-size:11px;margin:13px 0}.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line);flex:1}.email-auth-panel{display:none}.email-auth-panel.open{display:block}.auth-link{display:block;width:100%;margin-top:10px;background:transparent;border:0;color:#b9a9ff;font-size:12px;padding:7px}.auth-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
 .auth-card label{display:block;color:#aeb7ca;font-size:12px;margin:12px 0 5px}.auth-card input{width:100%;background:#090d16;border:1px solid #30384b;color:var(--text);border-radius:9px;padding:11px;outline:none}.auth-card input:focus{border-color:var(--accent)}
 .auth-actions{display:flex;gap:9px;margin-top:17px}.auth-actions button{flex:1}.auth-secondary{border:1px solid var(--line);background:#1a2030;border-radius:9px;padding:10px}.auth-primary{border:0;background:linear-gradient(110deg,#9276ff,#45cdbd);color:#080a12;border-radius:9px;padding:10px;font-weight:750}
 .auth-switch{display:block;margin:13px auto 0;border:0;background:transparent;color:#b9a9ff;font-size:12px}.auth-message{min-height:18px;margin-top:10px!important;color:#aee6d8!important}.account-button{border:1px solid #39334f;background:#1a1830;border-radius:9px;padding:8px 11px;color:#ddd5ff;font-size:12px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -45,7 +45,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
   <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div class="cloud-note">Sign in to sync chats across devices.</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="account-button" id="accountButton">Account</button></div></header>
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><select id="serverSelect" aria-label="Choose LM Studio server"><option value="local">My Mac</option><option value="dad">Dad&#39;s Mac</option></select><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="account-button" id="accountButton">Account</button></div></header>
   <section class="chat" id="chat">
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
@@ -57,12 +57,17 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <div class="auth-card">
-    <h2 id="authTitle">Your Blitzed AI account</h2>
-    <p id="authDescription">Sign in to sync your chats across devices.</p>
-    <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
-    <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters">
-    <div class="auth-actions"><button class="auth-primary" id="authSubmit" type="button">Sign in</button></div>
-    <button class="auth-switch" id="authSwitch" type="button">Need an account? Sign up</button>
+    <h2 id="authTitle">Welcome to Blitzed AI</h2>
+    <p id="authDescription">Sign in with your Blitzed Arcade account to continue.</p>
+    <button class="arcade-login" id="arcadeLogin" type="button">Continue with Blitzed Arcade</button>
+    <div class="auth-divider">OR</div>
+    <button class="auth-link" id="emailAuthToggle" type="button">Use email and password instead</button>
+    <div class="email-auth-panel" id="emailAuthPanel">
+      <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
+      <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters">
+      <div class="auth-actions"><button class="auth-primary" id="authSubmit" type="button">Sign in</button></div>
+      <button class="auth-switch" id="authSwitch" type="button">Need an account? Sign up</button>
+    </div>
     <p class="auth-message" id="authMessage" aria-live="polite"></p>
   </div>
 </div>
