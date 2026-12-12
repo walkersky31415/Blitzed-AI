@@ -64,7 +64,7 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
   <div class="side-footer"><div class="connection"><span class="dot" id="sideDot"></span><span id="sideStatus">Checking LM Studio…</span></div><div class="cloud-note">Sign in to sync chats across devices.</div></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><select id="modelSelect" aria-label="Choose model"><option>Loading models…</option></select><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="pluginsButton" type="button" title="Browse plugins">🧩 Plugins</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
+  <header class="topbar"><div class="top-title">Blitzed AI <span>Local workspace</span></div><div class="model-wrap"><span class="dot" id="topDot"></span><span id="topStatus">Connecting</span><span class="auto-model-label" title="Blitzed AI automatically selects a model for each task">✦ Auto model</span><button class="tool-btn" id="refreshModels" title="Refresh models">↻</button><button class="tool-btn" id="friendsButton" type="button" title="Friends, chat and video calls" onclick="toggleFriendsView()">👥 Friends</button><button class="tool-btn" id="pluginsButton" type="button" title="Browse plugins">🧩 Plugins</button><button class="tool-btn" id="fundraiserButton" type="button">♥ Fundraiser</button><button class="account-button" id="accountButton">Account</button></div></header>
   <section class="chat" id="chat">
     <div class="welcome" id="welcome"><div class="orb">B</div><h1>What are we <span class="gradient">building</span> today?</h1><p>Your local AI workspace, powered by models running on your own Mac through LM Studio.</p><div class="chips"><span class="chip">✦ Explain something</span><span class="chip">⌘ Help me code</span><span class="chip">▤ Understand a document</span></div></div>
     <div class="messages" id="messages"></div>
@@ -124,7 +124,7 @@ let dataClient=cloud;
 const externalCloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{accessToken:async()=>{const t=await getArcadeTokens();return t?.access_token||null;}});
 const OWNER_KEY = 'blitzed_ai_chat_owner_v1';
 const $ = id => document.getElementById(id);
-const state={chats:[],activeId:null,models:[],busy:false,attached:'',user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
+const state={chats:[],activeId:null,models:[],activeModel:null,busy:false,attached:'',user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
 const KEY = 'blitzed_ai_chats_v1';
 const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
 function isAllowedModel(id){
@@ -271,15 +271,34 @@ async function discover(){
     const r=await fetch(API+'/models',{headers:lmHeaders()});if(!r.ok)throw new Error('HTTP '+r.status);
     const data=await r.json();state.models=(data.data||[]).map(x=>x.id).filter(isAllowedModel);
     if(!state.models.length)throw new Error('None of your selected models are currently loaded in LM Studio. Load one of them, then refresh.');
-    const select=$('modelSelect'), old=select.value;select.innerHTML='';
-    state.models.forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;select.appendChild(o)});
-    select.value=state.models.includes(old)?old:state.models[0];
-    status(true,'LM Studio connected');clearError();
+    state.activeModel=state.models[0];
+    status(true,'LM Studio connected · Auto model');clearError();
   }catch(e){
     status(false,'LM Studio offline');
-    $('modelSelect').innerHTML='<option value="">No models found</option>';
+    state.activeModel=null;
     showError('Could not reach LM Studio at '+API+'. Open LM Studio, start the local server, load a chat model, and check that CORS allows this website. Details: '+e.message);
   }
+}
+function chooseBestModel(promptText,modelIds){
+ const text=String(promptText||'').toLowerCase();
+ const codeTask=/\b(code|coding|program|programming|debug|bug|error|javascript|typescript|python|html|css|sql|api|function|script|github|supabase|react|build an app|write code)\b/.test(text);
+ const reasoningTask=/\b(reason|reasoning|think|analy[sz]e|logic|proof|math|mathematics|calculate|equation|solve|compare|evaluate|complex|step by step|why does|how does)\b/.test(text);
+ const creativeTask=/\b(story|creative|poem|brainstorm|ideas|write|rewrite|draft|email|essay|blog|description|script|marketing)\b/.test(text);
+ const longContextTask=String(promptText||'').length>9000;
+ function score(id){
+  const m=id.toLowerCase();let n=0;
+  const has=(...terms)=>terms.some(t=>m.includes(t));
+  if(codeTask){if(has('coder','codestral','starcoder','codeqwen'))n+=100;if(has('deepseek'))n+=35;if(has('gpt-oss-120b','gptoss120b'))n+=30;if(has('qwen3.5','qwen3-5'))n+=22;}
+  if(reasoningTask){if(has('deepseek-r1','reasoner','thinking','qwq'))n+=100;if(has('gpt-oss-120b','gptoss120b'))n+=75;if(has('qwen3.5','qwen3-5'))n+=35;}
+  if(creativeTask){if(has('gpt-oss-120b','gptoss120b'))n+=70;if(has('qwen3.5','qwen3-5'))n+=65;if(has('llama'))n+=40;}
+  if(longContextTask){if(has('120b','72b','32b','27b','14b'))n+=50;if(has('4b','3b'))n-=20;}
+  if(!codeTask&&!reasoningTask&&!creativeTask){if(has('qwen3.5','qwen3-5'))n+=65;if(has('gpt-oss-120b','gptoss120b'))n+=60;if(has('deepseek-r1'))n+=45;if(has('nemotron'))n+=35;}
+  if(has('gpt-oss-20b','gptoss20b'))n+=20;
+  if(has('qwen3-4b','qwen-3-4b'))n+=10;
+  if(has('nemotron-3-nano'))n+=8;
+  return n;
+ }
+ return [...modelIds].sort((a,b)=>score(b)-score(a))[0]||modelIds[0];
 }
 function renderHistory(){
  const host=$('history');host.innerHTML='';
@@ -370,7 +389,7 @@ async function refineChatTitle(c){
  if(!firstUser||!firstAssistant)return;
  c.titleRefined=true;
  try{
-  const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:$('modelSelect').value,temperature:0.3,stream:false,messages:[{role:'system',content:'Create a concise, clear chat title based on this conversation. Return only the title, 3 to 7 words, no quotation marks, no explanation.'},{role:'user',content:'User: '+firstUser.content+'\\nAssistant: '+firstAssistant.content.slice(0,1200)}]})});
+  const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:state.activeModel||chooseBestModel(firstUser.content,state.models),temperature:0.3,stream:false,messages:[{role:'system',content:'Create a concise, clear chat title based on this conversation. Return only the title, 3 to 7 words, no quotation marks, no explanation.'},{role:'user',content:'User: '+firstUser.content+'\\nAssistant: '+firstAssistant.content.slice(0,1200)}]})});
   if(!response.ok)throw new Error('Title request failed');
   const data=await response.json();
   const title=(data.choices?.[0]?.message?.content||'').trim().replace(/^["'“”]+|["'“”]+$/g,'').replace(/\\s+/g,' ');
@@ -391,7 +410,8 @@ async function send(){
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
  try{
    const messages=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.content}));
-   const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:$('modelSelect').value,messages,temperature:0.7,stream:true})});
+   state.activeModel=chooseBestModel(userText,state.models);
+   const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:state.activeModel,messages,temperature:0.7,stream:true})});
    if(!response.ok){const t=await response.text();throw new Error('LM Studio returned '+response.status+': '+t.slice(0,500))}
    if(!response.body)throw new Error('Streaming is not supported by this browser.');
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
