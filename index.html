@@ -97,9 +97,6 @@ function toggleFriendsView(){
  $('topStatus').textContent=opening?'Friends & social':'Local workspace';
  if(opening&&!friendsFrameLoaded){$('friendsFrame').srcdoc=FRIENDS_PAGE_SOURCE;friendsFrameLoaded=true;}
 }
-$('fundraiserButton')?.addEventListener('click',()=>$('fundraiserOverlay').classList.add('open'));
-$('fundraiserClose')?.addEventListener('click',()=>$('fundraiserOverlay').classList.remove('open'));
-$('fundraiserOverlay')?.addEventListener('click',e=>{if(e.target===$('fundraiserOverlay'))$('fundraiserOverlay').classList.remove('open')});
 
 const ARCADE_AUTH_URL='https://asvseemkpvbftpodimtq.supabase.co/auth/v1';
 const ARCADE_CLIENT_ID='3ed3ab87-b051-403c-9058-dd4f5a990c2a';
@@ -431,6 +428,10 @@ $('attach').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
 loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');
 finishArcadeCallback().catch(e=>{$('authMessage').textContent=e.message||'Blitzed Arcade sign-in failed.';});
+$('fundraiserButton')?.addEventListener('click',()=>$('fundraiserOverlay').classList.add('open'));
+$('fundraiserClose')?.addEventListener('click',()=>$('fundraiserOverlay').classList.remove('open'));
+$('fundraiserOverlay')?.addEventListener('click',e=>{if(e.target===$('fundraiserOverlay'))$('fundraiserOverlay').classList.remove('open')});
+
 })();
 </script>
 </body>
