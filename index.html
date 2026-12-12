@@ -130,7 +130,7 @@ async function loadCloudChats(user){
 }
 function decodeJwtPayload(jwt){try{return JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch{return null}}
 function readArcadeTokens(){try{return JSON.parse(sessionStorage.getItem(ARCADE_TOKEN_KEY)||'null')}catch{return null}}
-function b64url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')}
+function b64url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function getArcadeTokens(){
  let t=readArcadeTokens();if(!t?.access_token)return null;
  const c=decodeJwtPayload(t.access_token);
@@ -176,7 +176,7 @@ function updateAccountUI(){
 function openAuth(){if(state.user){if(confirm('Sign out of Blitzed AI?')){if(state.externalAuth){sessionStorage.removeItem(ARCADE_TOKEN_KEY);state.externalAuth=false;state.user=null;state.cloudReady=false;dataClient=cloud;document.body.classList.remove('authenticated');$('authOverlay').classList.add('open');updateAccountUI();}else cloud.auth.signOut();}return;}$('authOverlay').classList.add('open');$('authMessage').textContent='';}
 function closeAuth(){$('authOverlay').classList.remove('open')}
 function setAuthMode(mode){
- state.authMode=mode;$('emailAuthPanel').classList.add('open');$('emailAuthToggle').textContent='Hide email sign-in';$('authTitle').textContent=mode==='signup'?'Create your Blitzed AI account':'Welcome back';
+ state.authMode=mode;$('authTitle').textContent=mode==='signup'?'Create your Blitzed AI account':'Welcome back';
  $('authDescription').textContent=mode==='signup'?'Create an account to keep your conversations synced across devices.':'Sign in to access your saved conversations.';
  $('authSubmit').textContent=mode==='signup'?'Create account':'Sign in';
  $('authSwitch').textContent=mode==='signup'?'Already have an account? Sign in':'Need an account? Sign up';
