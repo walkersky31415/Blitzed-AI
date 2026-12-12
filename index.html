@@ -146,6 +146,7 @@ async function getArcadeTokens(){
  return t;
 }
 async function beginArcadeLogin(){
+ sessionStorage.removeItem(ARCADE_TOKEN_KEY);
  const v=new Uint8Array(32);crypto.getRandomValues(v);const verifier=b64url(v);
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
  const challenge=b64url(new Uint8Array(digest));
@@ -373,8 +374,30 @@ setupServers();
 $('accountButton').onclick=openAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
 $('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay')&&!state.user)$('authEmail').focus()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
+// If an Arcade OAuth session was saved in this tab, restore it before
+// allowing the local Blitzed AI auth listener to replace the signed-in state.
+if(readArcadeTokens()?.access_token)state.externalAuth=true;
 cloud.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>{handleAuthChange(session)},0)});
-cloud.auth.getSession().then(({data})=>handleAuthChange(data.session));
+cloud.auth.getSession().then(async ({data})=>{
+ if(state.externalAuth){
+  try{
+   const tokens=await getArcadeTokens();
+   const claims=decodeJwtPayload(tokens?.access_token||'');
+   if(!claims?.sub||!claims?.exp)throw new Error('The saved Blitzed Arcade session is invalid.');
+   dataClient=externalCloud;
+   state.user={id:claims.sub,email:claims.email||'Blitzed Arcade account'};
+   document.body.classList.add('authenticated');updateAccountUI();
+   await loadCloudChats(state.user);closeAuth();
+   if(!state.models.length)discover();
+   return;
+  }catch(e){
+   sessionStorage.removeItem(ARCADE_TOKEN_KEY);
+   state.externalAuth=false;state.user=null;state.cloudReady=false;dataClient=cloud;
+   $('authMessage').textContent='Your Blitzed Arcade session expired. Please sign in again.';
+  }
+ }
+ await handleAuthChange(data.session);
+}).catch(e=>{$('authMessage').textContent=e.message||'Could not restore your sign-in.';});
 $('messages').addEventListener('click',async e=>{const b=e.target.closest('.copy-code');if(!b)return;const code=b.closest('.code-block')?.querySelector('code')?.textContent||'';try{await navigator.clipboard.writeText(code);b.textContent='Copied!';setTimeout(()=>b.textContent='Copy code',1400)}catch{b.textContent='Copy failed';}});
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 $('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('prompt').style.height=Math.min($('prompt').scrollHeight,180)+'px'});
