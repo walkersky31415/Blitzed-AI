@@ -73,13 +73,20 @@ button,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{hei
 </div>
 <script>
 (() => {
-const API = 'http://127.0.0.1:1234/v1';
+const LOCAL_API='http://127.0.0.1:1234/v1'; let API=LOCAL_API;
+const DAD_API_KEY='blitzed_ai_dad_lmstudio_url_v1';
+const ARCADE_AUTH_URL='https://asvseemkpvbftpodimtq.supabase.co/auth/v1';
+const ARCADE_CLIENT_ID='3ed3ab87-b051-403c-9058-dd4f5a990c2a';
+const ARCADE_REDIRECT_URI='https://walkersky31415.github.io/Blitzed-AI/';
+const ARCADE_TOKEN_KEY='blitzed_ai_arcade_tokens_v1';
 const SUPABASE_URL = 'https://mwwjyvrmrudnoqeeqgge.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cuBQyqlkvzx5Oe0KCYRcYQ_sw3EweTm';
-const cloud = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const cloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let dataClient=cloud;
+const externalCloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{accessToken:async()=>{const t=await getArcadeTokens();return t?.access_token||null;}});
 const OWNER_KEY = 'blitzed_ai_chat_owner_v1';
 const $ = id => document.getElementById(id);
-const state = { chats: [], activeId: null, models: [], busy: false, attached: '', user: null, cloudReady: false, syncing: false, authMode: 'signin' };
+const state={chats:[],activeId:null,models:[],busy:false,attached:'',user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
 const KEY = 'blitzed_ai_chats_v1';
 const allowedModels = ['deepseek/deepseek-r1-0528-qwen3-8b','qwen/qwen3-4b-2507','nvidia/nemotron-3-nano-4b','openai/gpt-oss-20b'];
 function isAllowedModel(id){
@@ -97,13 +104,13 @@ async function syncCloudChats(){
  state.syncing=true;
  try{
   const rows=state.chats.map(c=>({id:c.id,user_id:state.user.id,title:c.title||'New chat',messages:c.messages||[],created_at:new Date(c.createdAt||c.updated||Date.now()).toISOString(),updated_at:new Date(c.updated||Date.now()).toISOString()}));
-  if(rows.length){const {error}=await cloud.from('conversations').upsert(rows,{onConflict:'id'});if(error)throw error;}
+  if(rows.length){const {error}=await dataClient.from('conversations').upsert(rows,{onConflict:'id'});if(error)throw error;}
  }catch(e){showError('Cloud sync failed: '+e.message)}
  finally{state.syncing=false}
 }
 async function loadCloudChats(user){
  state.cloudReady=false;
- const {data,error}=await cloud.from('conversations').select('id,title,messages,created_at,updated_at').order('updated_at',{ascending:false});
+ const {data,error}=await dataClient.from('conversations').select('id,title,messages,created_at,updated_at').order('updated_at',{ascending:false});
  if(error){showError('Could not load cloud chats: '+error.message);return}
  const owner=localStorage.getItem(OWNER_KEY);
  if(owner && owner!==user.id){
@@ -121,6 +128,44 @@ async function loadCloudChats(user){
  state.activeId=state.chats[0]?.id||null;
  state.cloudReady=true;saveChats();renderHistory();renderMessages();
 }
+function decodeJwtPayload(jwt){try{return JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch{return null}}
+function readArcadeTokens(){try{return JSON.parse(sessionStorage.getItem(ARCADE_TOKEN_KEY)||'null')}catch{return null}}
+function b64url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')}
+async function getArcadeTokens(){
+ let t=readArcadeTokens();if(!t?.access_token)return null;
+ const c=decodeJwtPayload(t.access_token);
+ if(c?.exp&&c.exp*1000<Date.now()+60000){
+  if(!t.refresh_token)throw new Error('Your Blitzed Arcade session expired. Sign in again.');
+  const r=await fetch(ARCADE_AUTH_URL+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',client_id:ARCADE_CLIENT_ID,refresh_token:t.refresh_token})});
+  const next=await r.json();if(!r.ok)throw new Error(next.error_description||next.message||'Could not refresh your Arcade session.');
+  sessionStorage.setItem(ARCADE_TOKEN_KEY,JSON.stringify(next));t=next;
+ }
+ return t;
+}
+async function beginArcadeLogin(){
+ const v=new Uint8Array(32);crypto.getRandomValues(v);const verifier=b64url(v);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+ const challenge=b64url(new Uint8Array(digest));
+ const st=new Uint8Array(24);crypto.getRandomValues(st);const stateValue=b64url(st);
+ sessionStorage.setItem('blitzed_ai_pkce_verifier',verifier);sessionStorage.setItem('blitzed_ai_oauth_state',stateValue);
+ const u=new URL(ARCADE_AUTH_URL+'/oauth/authorize');
+ u.search=new URLSearchParams({response_type:'code',client_id:ARCADE_CLIENT_ID,redirect_uri:ARCADE_REDIRECT_URI,code_challenge:challenge,code_challenge_method:'S256',state:stateValue,scope:'openid email profile'}).toString();
+ location.assign(u.toString());
+}
+async function finishArcadeCallback(){
+ const p=new URLSearchParams(location.search),code=p.get('code');
+ if(p.has('error')){const msg=p.get('error_description')||'Blitzed Arcade sign-in was cancelled.';history.replaceState({},'',location.pathname);$('authMessage').textContent=msg;return;}
+ if(!code)return;
+ const expected=sessionStorage.getItem('blitzed_ai_oauth_state'),actual=p.get('state'),verifier=sessionStorage.getItem('blitzed_ai_pkce_verifier');
+ if(!expected||expected!==actual||!verifier){history.replaceState({},'',location.pathname);throw new Error('The sign-in security check failed. Please try again.');}
+ const r=await fetch(ARCADE_AUTH_URL+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',client_id:ARCADE_CLIENT_ID,redirect_uri:ARCADE_REDIRECT_URI,code,code_verifier:verifier})});
+ const tokens=await r.json();if(!r.ok)throw new Error(tokens.error_description||tokens.message||'Blitzed Arcade could not complete sign-in.');
+ history.replaceState({},'',location.pathname);sessionStorage.removeItem('blitzed_ai_pkce_verifier');sessionStorage.removeItem('blitzed_ai_oauth_state');
+ const claims=decodeJwtPayload(tokens.access_token);if(!claims?.sub)throw new Error('Blitzed Arcade did not return a valid account identity.');
+ sessionStorage.setItem(ARCADE_TOKEN_KEY,JSON.stringify(tokens));state.externalAuth=true;dataClient=externalCloud;
+ state.user={id:claims.sub,email:claims.email||'Blitzed Arcade account'};
+ document.body.classList.add('authenticated');updateAccountUI();await loadCloudChats(state.user);closeAuth();
+}
 function updateAccountUI(){
  const b=$('accountButton');
  if(state.user){b.textContent=state.user.email||'Signed in';b.title='Signed in — click to sign out';}
@@ -128,10 +173,10 @@ function updateAccountUI(){
  const footer=document.querySelector('.side-footer');
  if(footer){const note=footer.querySelector('.cloud-note');if(note)note.textContent=state.user?'Cloud sync enabled':'Sign in to sync chats across devices.';}
 }
-function openAuth(){if(state.user){if(confirm('Sign out of Blitzed AI?'))cloud.auth.signOut();return;}$('authOverlay').classList.add('open');$('authMessage').textContent='';$('authEmail').focus()}
+function openAuth(){if(state.user){if(confirm('Sign out of Blitzed AI?')){if(state.externalAuth){sessionStorage.removeItem(ARCADE_TOKEN_KEY);state.externalAuth=false;state.user=null;state.cloudReady=false;dataClient=cloud;document.body.classList.remove('authenticated');$('authOverlay').classList.add('open');updateAccountUI();}else cloud.auth.signOut();}return;}$('authOverlay').classList.add('open');$('authMessage').textContent='';}
 function closeAuth(){$('authOverlay').classList.remove('open')}
 function setAuthMode(mode){
- state.authMode=mode;$('authTitle').textContent=mode==='signup'?'Create your Blitzed AI account':'Welcome back';
+ state.authMode=mode;$('emailAuthPanel').classList.add('open');$('emailAuthToggle').textContent='Hide email sign-in';$('authTitle').textContent=mode==='signup'?'Create your Blitzed AI account':'Welcome back';
  $('authDescription').textContent=mode==='signup'?'Create an account to keep your conversations synced across devices.':'Sign in to access your saved conversations.';
  $('authSubmit').textContent=mode==='signup'?'Create account':'Sign in';
  $('authSwitch').textContent=mode==='signup'?'Already have an account? Sign in':'Need an account? Sign up';
@@ -156,6 +201,7 @@ async function submitAuth(){
  finally{button.disabled=false;button.textContent=state.authMode==='signup'?'Create account':'Sign in'}
 }
 async function handleAuthChange(session){
+ if(state.externalAuth)return;
  const nextUser=session?.user||null;
  const previous=state.user?.id||null;
  state.user=nextUser;
@@ -175,6 +221,20 @@ async function handleAuthChange(session){
 }
 
 function active(){return state.chats.find(c=>c.id===state.activeId)}
+function setupServers(){
+ const selector=$('serverSelect');
+ selector.addEventListener('change',()=>{
+  if(selector.value==='dad'){
+   let address=localStorage.getItem(DAD_API_KEY)||'';
+   if(!address)address=prompt("Enter Dad's Mac LM Studio address, for example http://192.168.1.25:1234");
+   if(!address){selector.value='local';return;}
+   address=address.trim().replace(/\/$/,'').replace(/\/v1$/,'');
+   if(!/^https?:\/\//i.test(address)){showError('Enter a complete address starting with http:// or https://');selector.value='local';return;}
+   localStorage.setItem(DAD_API_KEY,address);API=address+'/v1';
+  }else API=LOCAL_API;
+  state.models=[];discover();
+ });
+}
 function status(ok,msg){$('topDot').className='dot '+(ok?'ok':'bad');$('sideDot').className='dot '+(ok?'ok':'bad');$('topStatus').textContent=msg;$('sideStatus').textContent=msg;}
 function showError(msg){$('error').textContent=msg;$('error').style.display='block'}
 function clearError(){$('error').style.display='none'}
@@ -203,7 +263,7 @@ function renderHistory(){
    const rename=document.createElement('button');rename.className='history-action';rename.type='button';rename.textContent='✎';rename.title='Rename chat';
    rename.onclick=()=>{const next=window.prompt('Rename this chat:',c.title||'New chat');if(next===null)return;const title=next.trim();if(!title){showError('Chat title cannot be empty.');return;}c.title=title.slice(0,80);c.updated=Date.now();saveChats();renderHistory();};
    const del=document.createElement('button');del.className='history-action delete';del.type='button';del.textContent='×';del.title='Delete chat';
-   del.onclick=async()=>{if(!window.confirm('Delete “'+(c.title||'New chat')+'”? This cannot be undone.'))return;state.chats=state.chats.filter(x=>x.id!==c.id);if(state.activeId===c.id)state.activeId=state.chats[0]?.id||null;saveChats();if(state.user){const {error}=await cloud.from('conversations').delete().eq('id',c.id);if(error)showError('Could not delete cloud chat: '+error.message)}renderHistory();renderMessages();};
+   del.onclick=async()=>{if(!window.confirm('Delete “'+(c.title||'New chat')+'”? This cannot be undone.'))return;state.chats=state.chats.filter(x=>x.id!==c.id);if(state.activeId===c.id)state.activeId=state.chats[0]?.id||null;saveChats();if(state.user){const {error}=await dataClient.from('conversations').delete().eq('id',c.id);if(error)showError('Could not delete cloud chat: '+error.message)}renderHistory();renderMessages();};
    actions.append(rename,del);item.append(b,actions);host.appendChild(item);
  });
 }
@@ -304,6 +364,9 @@ async function send(){
  finally{setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
+$('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
+$('emailAuthToggle').onclick=()=>{const p=$('emailAuthPanel');p.classList.toggle('open');$('emailAuthToggle').textContent=p.classList.contains('open')?'Hide email sign-in':'Use email and password instead';};
+setupServers();
 $('accountButton').onclick=openAuth;$('authSwitch').onclick=()=>setAuthMode(state.authMode==='signup'?'signin':'signup');$('authSubmit').onclick=submitAuth;
 $('authOverlay').addEventListener('click',e=>{if(e.target===$('authOverlay')&&!state.user)$('authEmail').focus()});
 $('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
@@ -315,6 +378,7 @@ $('prompt').addEventListener('input',()=>{$('prompt').style.height='auto';$('pro
 $('attach').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500*1024){showError('For this first version, text files must be 500 KB or smaller.');e.target.value='';return}try{state.attached=await f.text();$('fileLabel').textContent=f.name+' attached';clearError()}catch{showError('Could not read that file.')}e.target.value=''};
 loadChats();renderHistory();if(active())renderMessages();updateAccountUI();setAuthMode('signin');
+finishArcadeCallback().catch(e=>{$('authMessage').textContent=e.message||'Blitzed Arcade sign-in failed.';});
 })();
 </script>
 </body>
