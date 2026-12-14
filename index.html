@@ -143,9 +143,18 @@ const $ = id => document.getElementById(id);
 const state={chats:[],activeId:null,models:[],activeModel:null,manualModel:'',busy:false,attached:'',attachedImage:null,user:null,cloudReady:false,syncing:false,authMode:'signin',externalAuth:false};
 const KEY = 'blitzed_ai_chats_v1';
 function isChatModel(id){
-  const name=String(id||'').toLowerCase();
-  // LM Studio lists embedding models alongside chat models; keep those out of the chat picker.
-  return !!name && !/(embed|embedding|rerank|whisper|tts|speech)/.test(name);
+  // Show only the seven models confirmed in the user's LM Studio screenshot.
+  // Exact IDs avoid exposing other model aliases or unloaded catalog entries.
+  const allowed=new Set([
+    'qwen/qwen3-vl-4b',
+    'openai/gpt-oss-120b',
+    'qwen/qwen3.8-27b',
+    'nvidia/nemotron-3-nano-4b',
+    'deepseek/deepseek-r1-0528-qwen3-8b',
+    'qwen2.5-coder-3b-instruct-mlx',
+    'microsoft/phi-4-mini-reasoning'
+  ]);
+  return allowed.has(String(id||'').toLowerCase());
 }
 function dedupeChats(chats){
  const seen=new Set();
@@ -333,7 +342,7 @@ async function discover(){
     picker.value=state.manualModel;
   }
   state.activeModel=available[0];
-  status(true,'Shared LM Studio connected · '+available.length+' chat models');
+  status(true,'Shared LM Studio connected · '+available.length+' of 7 models');
   clearError();
 }
 function classifyTask(promptText,hasImage=false){
