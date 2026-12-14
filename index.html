@@ -496,7 +496,7 @@ async function send(){
  const bubble=$('messages').lastElementChild?.querySelector('.bubble');setBusy(true);
  try{
    const messages=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.content}));
-   state.activeModel=state.manualModel||chooseBestModel(userText,state.models,!!imageForRequest);
+   state.activeModel=imageForRequest?chooseBestModel(userText,state.models,true):(state.manualModel||chooseBestModel(userText,state.models,false));
    if(imageForRequest&&(!state.activeModel||!/(\\bvl\\b|vision)/i.test(state.activeModel)))throw new Error('No vision model is available in the connected LM Studio model list. Load Qwen3-VL in LM Studio, then refresh models.');
    if(imageForRequest){const last=messages[messages.length-1];last.content=[{type:'text',text:last.content||'Describe this image.'},{type:'image_url',image_url:{url:imageForRequest}}];}
    const response=await fetch(API+'/chat/completions',{method:'POST',headers:lmHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:state.activeModel,messages,temperature:0.7,stream:true})});
