@@ -321,19 +321,19 @@ async function discover(){
   if(!data){
     state.models=[];state.activeModel=null;
     status(false,'LM Studio offline');
-    showError('Could not reach the shared LM Studio server at either address. Check that the server is running and CORS allows this website. '+(lastError?.message||''));
+    showError('Could not connect. Check that LM Studio is running. Check that the server is running and CORS allows this website. '+(lastError?.message||''));
     return;
   }
   const available=[...new Set((data.data||[]).map(x=>x.id).filter(isChatModel))];
   state.models=available;
   if(!available.length){
     state.activeModel=null;status(false,'No chat models loaded');
-    showError('The shared LM Studio server responded, but no chat models are currently available.');
+    showError('Connected, but none of the selected models are available.');
     return;
   }
   const picker=$('modelSelect');
   if(picker){
-    picker.innerHTML='<option value="">✦ Auto model · shared server</option>'+available.map(id=>{
+    picker.innerHTML='<option value="">✦ Auto model</option>'+available.map(id=>{
       const info=modelMemoryInfo(id);
       const safe=id.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
       return '<option value="'+safe+'" title="Approximate parameter count: '+info.size+'. '+info.level+'. Actual RAM depends on quantization and context length.">'+safe+' · '+info.size+' · '+info.level+'</option>';
@@ -342,7 +342,7 @@ async function discover(){
     picker.value=state.manualModel;
   }
   state.activeModel=available[0];
-  status(true,'Shared LM Studio connected · '+available.length+' of 7 models');
+  status(true,'Connected · '+available.length+' models');
   clearError();
 }
 function classifyTask(promptText,hasImage=false){
