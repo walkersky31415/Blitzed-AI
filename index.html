@@ -286,6 +286,17 @@ function active(){return state.chats.find(c=>c.id===state.activeId)}
 function status(ok,msg){$('topDot').className='dot '+(ok?'ok':'bad');$('sideDot').className='dot '+(ok?'ok':'bad');$('topStatus').textContent=msg;$('sideStatus').textContent=msg;}
 function showError(msg){$('error').textContent=msg;$('error').style.display='block'}
 function clearError(){$('error').style.display='none'}
+function modelMemoryInfo(id){
+  const name=String(id||'');
+  const match=name.match(/(\\d+(?:\\.\\d+)?)\\s*b/i);
+  if(!match)return {size:'size unknown',level:'RAM needs unknown',rank:0};
+  const billions=Number(match[1]);
+  if(billions<=4)return {size:match[1]+'B',level:'lower RAM demand',rank:1};
+  if(billions<=9)return {size:match[1]+'B',level:'moderate RAM demand',rank:2};
+  if(billions<=20)return {size:match[1]+'B',level:'moderate–high RAM demand',rank:3};
+  if(billions<=35)return {size:match[1]+'B',level:'high RAM demand',rank:4};
+  return {size:match[1]+'B',level:'very high RAM demand',rank:5};
+}
 async function discover(){
   try{
     const previous=state.manualModel;
@@ -295,7 +306,11 @@ async function discover(){
     if(!state.models.length)throw new Error('No chat models are currently loaded in LM Studio.');
     const picker=$('modelSelect');
     if(picker){
-      picker.innerHTML='<option value="">✦ Auto model</option>'+state.models.map(id=>'<option value="'+id.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+id.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+      picker.innerHTML='<option value="">✦ Auto model</option>'+state.models.map(id=>{
+        const info=modelMemoryInfo(id);
+        const safe=id.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+        return '<option value="'+safe+'" title="Approximate parameter count: '+info.size+'. '+info.level+'. Actual RAM depends on quantization, context length and model architecture.">'+safe+' · '+info.size+' · '+info.level+'</option>';
+      }).join('');
       state.manualModel=state.models.includes(previous)?previous:'';
       picker.value=state.manualModel;
     }
@@ -457,7 +472,7 @@ async function send(){
  finally{if(c.messages.filter(m=>m.role==='user').length===1&&c.messages.some(m=>m.role==='assistant'&&m.content))await refineChatTitle(c);setBusy(false);saveChats();renderMessages();renderHistory();}
 }
 $('newChat').onclick=newChat;$('send').onclick=send;$('refreshModels').onclick=discover;
-$('modelSelect').onchange=e=>{state.manualModel=e.target.value;status(true,state.manualModel?'Model selected · '+state.manualModel:'LM Studio connected · Auto model');};
+$('modelSelect').onchange=e=>{state.manualModel=e.target.value;const info=modelMemoryInfo(state.manualModel);status(true,state.manualModel?'Selected · '+info.size+' · '+info.level:'LM Studio connected · Auto model');};
 $('arcadeLogin').onclick=()=>beginArcadeLogin().catch(e=>$('authMessage').textContent=e.message||'Could not start sign-in.');
 $('emailAuthToggle').onclick=()=>{const p=$('emailAuthPanel');p.classList.toggle('open');$('emailAuthToggle').textContent=p.classList.contains('open')?'Hide email sign-in':'Use email and password instead';};
 
